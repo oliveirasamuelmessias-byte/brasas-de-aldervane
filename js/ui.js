@@ -1,0 +1,370 @@
+'use strict';
+/* ============================================================
+   Interface: teclado, mouse e toque; barras e botões do HUD;
+   diálogos e painéis (ficha, ferreiro, pausa, derrota, vitória);
+   tela de título e escolha de classe; laço principal.
+   ============================================================ */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- entrada ---------- */
+const MOVE_KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
+const Input = {
+  mx: 0, my: 0, attack: false,
+  buf: { dash: 0, s1: 0, s2: 0, potion: 0, interact: 0, attack: 0 },
+  mode: 'keys',            // 'mouse': mira no cursor · 'keys': mira automática (teclado e toque)
+  sx: 0, sy: 0, keys: new Set(), mouseDown: false, btnAttack: false, touch: false,
+  joy: { id: null, x: 0, y: 0, ox: 0, oy: 0 },
+  press(a) { this.buf[a] = 0.2; },
+  take(a) { if (this.buf[a] > 0) { this.buf[a] = 0; return true; } return false; },
+  tick(dt) {
+    const k = this.keys;
+    let x = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0), y = (k.has('down') ? 1 : 0) - (k.has('up') ? 1 : 0);
+    if (x || y) { const l = Math.hypot(x, y); x /= l; y /= l; }
+    else if (this.joy.id !== null) { x = this.joy.x; y = this.joy.y; }
+    this.mx = x; this.my = y;
+    this.attack = k.has('attack') || this.mouseDown || this.btnAttack || this.buf.attack > 0;   // o toque rápido fica guardado um instante
+    for (const a in this.buf) if (this.buf[a] > 0) this.buf[a] -= dt;
+  },
+  clear() {
+    this.keys.clear(); this.mouseDown = false; this.btnAttack = false; this.mx = this.my = 0;
+    for (const a in this.buf) this.buf[a] = 0;
+    this.joy.id = null; this.joy.x = this.joy.y = 0;
+    const b = $('joy-base'); if (b) b.classList.remove('on');
+  }
+};
+
+function setTouch() {
+  if (Input.touch) return;
+  Input.touch = true; Input.mode = 'keys'; document.body.classList.add('touch');
+}
+
+function bindInput() {
+  try { if (matchMedia('(hover: none) and (pointer: coarse)').matches) setTouch(); } catch (e) {}
+  window.addEventListener('keydown', e => {
+    const c = e.code;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    Sfx.resume();
+    if (G.state === 'dialog') { if (['KeyF', 'Enter', 'Space', 'KeyJ', 'Escape'].includes(c)) { if (!e.repeat) UI.dialogNext(); e.preventDefault(); } return; }
+    if (G.state === 'panel') {
+      const k = UI.panel;
+      if (k && k.closable && !e.repeat && (c === 'Escape' || (k.kind === 'char' && ['KeyC', 'KeyI', 'Tab'].includes(c)) || (k.kind === 'pause' && c === 'KeyP'))) { UI.closePanel(); e.preventDefault(); }
+      else if (c === 'Tab') e.preventDefault();
+      return;
+    }
+    if (G.state !== 'play') return;
+    if (MOVE_KEYS[c]) { Input.keys.add(MOVE_KEYS[c]); if (c.startsWith('Arrow')) Input.mode = 'keys'; e.preventDefault(); return; }
+    if (e.repeat) { if (['Space', 'Tab', 'Enter'].includes(c)) e.preventDefault(); return; }
+    switch (c) {
+      case 'KeyJ': case 'Space': Input.keys.add('attack'); Input.press('attack'); Input.mode = 'keys'; break;
+      case 'ShiftLeft': case 'ShiftRight': case 'KeyK': Input.press('dash'); break;
+      case 'KeyQ': case 'Digit1': Input.press('s1'); break;
+      case 'KeyE': case 'Digit2': Input.press('s2'); break;
+      case 'KeyR': case 'KeyH': Input.press('potion'); break;
+      case 'KeyF': case 'Enter': Input.press('interact'); break;
+      case 'KeyC': case 'KeyI': case 'Tab': UI.openChar(); break;
+      case 'Escape': case 'KeyP': UI.openPause(); break;
+      case 'KeyM': UI.toggleSound(); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+  window.addEventListener('keyup', e => {
+    if (MOVE_KEYS[e.code]) Input.keys.delete(MOVE_KEYS[e.code]);
+    if (e.code === 'KeyJ' || e.code === 'Space') Input.keys.delete('attack');
+  });
+  window.addEventListener('blur', () => Input.clear());
+
+  // primeiro toque na tela liga os controles de toque
+  window.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') setTouch();
+  }, true);
+
+  const canvas = $('game');
+  canvas.addEventListener('pointerdown', e => {
+    Sfx.resume();
+    if (e.pointerType === 'touch' || G.state !== 'play') return;
+    Input.mode = 'mouse'; Input.sx = e.clientX; Input.sy = e.clientY;
+    if (e.button === 0) { Input.mouseDown = true; Input.press('attack'); }
+    else if (e.button === 2) Input.press('dash');
+  });
+  window.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    if (Math.abs(e.clientX - Input.sx) + Math.abs(e.clientY - Input.sy) > 3) Input.mode = 'mouse';
+    Input.sx = e.clientX; Input.sy = e.clientY;
+  });
+  window.addEventListener('pointerup', e => { if (e.pointerType !== 'touch' && e.button === 0) Input.mouseDown = false; });
+  window.addEventListener('contextmenu', e => e.preventDefault());
+
+  // alavanca virtual: nasce onde o dedo encosta, na metade esquerda da tela
+  const joy = $('joy'), base = $('joy-base'), knob = $('joy-knob'), J = Input.joy, MAX = 52;
+  const joyEnd = e => { if (e.pointerId !== J.id) return; J.id = null; J.x = J.y = 0; base.classList.remove('on'); knob.style.transform = ''; };
+  joy.addEventListener('pointerdown', e => {
+    if (J.id !== null) return;
+    e.preventDefault(); Sfx.resume();
+    J.id = e.pointerId; J.ox = e.clientX; J.oy = e.clientY;
+    try { joy.setPointerCapture(e.pointerId); } catch (err) { }
+    const r = joy.getBoundingClientRect();
+    base.style.left = (e.clientX - r.left) + 'px'; base.style.top = (e.clientY - r.top) + 'px'; base.classList.add('on');
+  });
+  joy.addEventListener('pointermove', e => {
+    if (e.pointerId !== J.id) return;
+    let dx = e.clientX - J.ox, dy = e.clientY - J.oy; const l = Math.hypot(dx, dy);
+    if (l > MAX) { dx *= MAX / l; dy *= MAX / l; }
+    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    const m = Math.min(1, l / MAX);
+    if (m < 0.18) { J.x = J.y = 0; } else { J.x = dx / (l || 1) * m; J.y = dy / (l || 1) * m; }
+  });
+  joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
+
+  // botões de ação (servem para toque e para clique)
+  for (const b of document.querySelectorAll('.slot')) {
+    const act = b.dataset.act;
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); Sfx.resume();
+      if (G.state !== 'play') return;
+      if (act === 'attack') { Input.btnAttack = true; Input.press('attack'); Input.mode = 'keys'; try { b.setPointerCapture(e.pointerId); } catch (err) { } }
+      else Input.press(act);
+    });
+    if (act === 'attack') for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => { Input.btnAttack = false; });
+  }
+  $('prompt').addEventListener('click', () => { if (G.state === 'play') Input.press('interact'); });
+  $('btn-crest').addEventListener('click', () => UI.openChar());
+  $('btn-char').addEventListener('click', () => UI.openChar());
+  $('btn-pause').addEventListener('click', () => UI.openPause());
+  $('btn-sound').addEventListener('click', () => UI.toggleSound());
+  $('dialog').addEventListener('click', () => UI.dialogNext());
+  $('btn-new').addEventListener('click', () => { Sfx.resume(); Sfx.play('ui'); UI.showClasses(); });
+  $('btn-back').addEventListener('click', () => { Sfx.play('ui'); $('class-select').hidden = true; $('title-main').hidden = false; });
+  $('btn-continue').addEventListener('click', () => {
+    Sfx.resume(); const s = loadSave(); if (!s) return;
+    applySave(s, false); UI.enterGame();
+  });
+  $('class-cards').addEventListener('click', e => {
+    const card = e.target.closest('[data-cls]'); if (!card) return;
+    Sfx.resume(); Sfx.play('quest');
+    startNew(card.dataset.cls); UI.enterGame();
+  });
+  $('panel-body').addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) UI.panelDo(b.dataset.do); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G.state !== 'title') saveGame(); if (G.state === 'play' && !P.dead) UI.openPause(); } });
+  window.addEventListener('pagehide', () => { if (G.state !== 'title') saveGame(); });
+}
+
+/* ---------- ícones das ações ---------- */
+const ICON = {
+  melee: '<path d="M20 4l-1 4.500L9.500 18 6 14.500 15.500 5z"/><path d="M5 13l6 6M4 20l3.500-3.500"/>',
+  bolt: '<path d="M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z"/>',
+  arrow: '<path d="M6 3c6 3 6 15 0 18"/><path d="M6 3v18"/><path d="M4 12h16M16 8l4 4-4 4"/>',
+  dash: '<path d="M3 12h10M5 7.500h7M5 16.500h7M14 6l6 6-6 6"/>',
+  spin: '<path d="M20 12a8 8 0 1 1-3-6.200"/><path d="M17.500 2.500v4h-4"/><path d="M12 9v6M9 12h6"/>',
+  charge: '<path d="M4 5l7-2 7 2v6c0 5-3.500 8-7 10-3.500-2-7-5-7-10z"/><path d="M8 12h7M12.500 9l3 3-3 3"/>',
+  nova: '<circle cx="12" cy="12" r="3.500"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.800 2.800M16.200 16.200L19 19M19 5l-2.800 2.800M7.800 16.200L5 19"/>',
+  fire: '<path d="M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3.200 2-4.200 0 2 1 3 2 3 0-3-1-5.300 1-9.300z"/>',
+  volley: '<path d="M4 20L20 12M4 20L18 5M4 20L20 19"/><path d="M17 10.500l3 1.500-2 2.700M14.500 5.500L18 5l-.5 3.500M17 17l3 2-3 1.500"/>',
+  pierce: '<path d="M2 12h20M17 7l5 5-5 5"/><path d="M6 7v10M10 8.500v7"/>'
+};
+const svg = k => '<svg viewBox="0 0 24 24">' + ICON[k] + '</svg>';
+
+/* ---------- interface ---------- */
+const UI = {
+  cache: {}, dlg: null, panel: null, shopMsg: '',
+  set(id, prop, val) { const k = id + prop; if (this.cache[k] === val) return; this.cache[k] = val; const el = $(id); if (prop === 'text') el.textContent = val; else if (prop === 'hidden') el.hidden = val; else el.style.setProperty(prop, val); },
+
+  toast(text, cls) {
+    const box = $('toasts'), el = document.createElement('div');
+    el.className = 'toast ' + (cls || ''); el.textContent = text; box.appendChild(el);
+    while (box.children.length > 4) box.firstChild.remove();
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3200);
+  },
+  hurtFlash() { const h = $('hurt'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); },
+  zoneBanner(name) { const z = $('zone-banner'); z.textContent = name; z.classList.remove('on'); void z.offsetWidth; z.classList.add('on'); },
+  levelUp(lvl) {
+    const l = $('levelup'); l.firstElementChild.textContent = 'Nível ' + lvl;
+    l.lastElementChild.textContent = '+2 pontos de atributo · abra a Ficha'; l.classList.remove('on'); void l.offsetWidth; l.classList.add('on');
+  },
+  toggleSound() { Sfx.muted = !Sfx.muted; const b = $('btn-sound'); b.setAttribute('aria-pressed', String(!Sfx.muted)); b.textContent = Sfx.muted ? 'Mudo' : 'Som'; if (this.panel && this.panel.kind === 'pause') this.renderPanel(); },
+
+  // barras, contadores e recargas: só toca no DOM quando o valor muda
+  hud() {
+    if (G.state === 'title') return;
+    const ps = G.ps, c = CLASSES[P.cls], pct = v => (clamp(v, 0, 1) * 100).toFixed(1) + '%';
+    this.set('hp-fill', 'width', pct(P.hp / ps.maxHp)); this.set('hp-txt', 'text', Math.ceil(P.hp) + ' / ' + ps.maxHp);
+    this.set('mp-fill', 'width', pct(P.mp / ps.maxMp)); this.set('mp-txt', 'text', Math.floor(P.mp) + ' / ' + ps.maxMp);
+    this.set('st-fill', 'width', pct(P.st / 100)); this.set('xp-fill', 'width', pct(P.xp / xpForLevel(P.lvl)));
+    this.set('lvl', 'text', String(P.lvl)); this.set('pts-badge', 'hidden', P.pts <= 0);
+    this.set('gold', 'text', String(P.gold)); this.set('pots', 'text', String(P.potions)); this.set('slot-pots', 'text', String(P.potions));
+    this.set('quest-txt', 'text', questText());
+    for (const s of [1, 2]) {
+      const sk = SKILLS[c['s' + s]], locked = P.lvl < SKILL_UNLOCK['s' + s], id = 'slot-s' + s, el = $(id);
+      const st = locked ? 'locked' : P['cd' + s] > 0 ? 'cool' : P.mp < sk.cost ? 'nomana' : 'ok';
+      if (this.cache[id + 'st'] !== st) { this.cache[id + 'st'] = st; el.dataset.st = st; el.querySelector('.lock').textContent = locked ? 'Nv ' + SKILL_UNLOCK['s' + s] : ''; }
+      this.set(id, '--cd', pct(locked ? 0 : P['cd' + s] / sk.cd));
+    }
+    this.set('slot-dash', '--cd', pct(P.dashCd / 0.38));
+    this.set('slot-potion', '--cd', pct(P.potCd / 1));
+    const b = G.bossRef, showBoss = !!b && !b.dead;
+    this.set('bossbar', 'hidden', !showBoss);
+    if (showBoss) { this.set('boss-name', 'text', b.def.name); this.set('boss-fill', 'width', pct(b.hp / b.maxHp)); }
+    const n = G.state === 'play' ? G.near : null;
+    this.set('prompt', 'hidden', !n);
+    if (n) this.set('prompt-txt', 'text', promptLabel(n));
+  },
+  setupSlots() {
+    const c = CLASSES[P.cls];
+    $('slot-attack').querySelector('.ico').innerHTML = svg(c.attack);
+    $('slot-dash').querySelector('.ico').innerHTML = svg('dash');
+    for (const s of [1, 2]) { const el = $('slot-s' + s), sk = SKILLS[c['s' + s]]; el.querySelector('.ico').innerHTML = svg(c['s' + s]); el.setAttribute('aria-label', sk.name); el.title = sk.name + ': ' + sk.desc; }
+    if (window.THUMBS) { $('slot-pot-img').src = THUMBS.Pocao; $('purse-pot').src = THUMBS.Pocao; }
+    this.cache = {};
+  },
+
+  /* ----- diálogo ----- */
+  dialog(name, lines, onDone) {
+    this.dlg = { lines, i: 0, onDone };
+    G.state = 'dialog'; Input.clear();
+    $('dlg-name').textContent = name; $('dlg-text').textContent = lines[0];
+    $('dlg-next').textContent = lines.length > 1 ? 'Continuar' : 'Fechar';
+    $('dialog').hidden = false;
+  },
+  dialogNext() {
+    const d = this.dlg; if (!d) return;
+    Sfx.play('ui');
+    if (++d.i < d.lines.length) { $('dlg-text').textContent = d.lines[d.i]; $('dlg-next').textContent = d.i < d.lines.length - 1 ? 'Continuar' : 'Fechar'; return; }
+    $('dialog').hidden = true; this.dlg = null; G.state = 'play';
+    if (d.onDone) d.onDone();
+  },
+
+  /* ----- painéis ----- */
+  openPanel(kind, closable) {
+    if (G.state !== 'play' && G.state !== 'panel') return;
+    this.panel = { kind, closable }; G.state = 'panel'; Input.clear();
+    $('panel').hidden = false; $('panel').dataset.kind = kind;
+    this.renderPanel(); $('panel-body').scrollTop = 0;
+  },
+  closePanel() { $('panel').hidden = true; this.panel = null; if (G.state === 'panel') G.state = 'play'; Input.clear(); },
+  renderPanel() {
+    const body = $('panel-body'), top = body.scrollTop;
+    body.innerHTML = this['html_' + this.panel.kind]();
+    body.scrollTop = top;
+  },
+  openChar() { if (G.state === 'play' && !P.dead) { Sfx.play('ui'); this.openPanel('char', true); } },
+  openShop() { this.shopMsg = ''; this.openPanel('shop', true); },
+  openPause() { if (G.state === 'play') { Sfx.play('ui'); this.openPanel('pause', true); } },
+  showDeath(lost) { this.lost = lost; G.state = 'play'; this.openPanel('dead', false); },
+  showVictory() { this.openPanel('victory', true); },
+  panelDo(cmd) {
+    const [a, b] = cmd.split(':');
+    switch (a) {
+      case 'close': this.closePanel(); return;
+      case 'attr': spendPoint(b); break;
+      case 'equip': equipItem(b); break;
+      case 'sell': sellItem(b); this.shopMsg = ''; break;
+      case 'potion': this.shopMsg = buyPotion(); break;
+      case 'forge': this.shopMsg = buyForge(b); break;
+      case 'sound': this.toggleSound(); return;
+      case 'respawn': $('panel').hidden = true; this.panel = null; respawnPlayer(); return;
+      case 'title': saveGame(); this.closePanel(); this.showTitle(); return;
+    }
+    if (this.shopMsg) Sfx.play('deny');
+    G.ps = pStats();
+    this.renderPanel();
+  },
+  itemIcon(it) { return '<img class="thumb" src="' + (window.THUMBS ? THUMBS[it.model] || THUMBS.Gema : '') + '" alt="">'; },
+  itemCard(it, action) {
+    return '<li class="item rar' + it.rar + '">' + this.itemIcon(it) + '<div><b>' + esc(it.name) + '</b><small>' + RARITY[it.rar].name + ' · ' + SLOT_LABEL[it.slot] + '</small><span>' + itemStatsText(it) + '</span></div>' + (action || '') + '</li>';
+  },
+  html_char() {
+    const c = CLASSES[P.cls], ps = G.ps, need = xpForLevel(P.lvl);
+    const attrs = ATTRS.map(a => '<li><div><b>' + a.name + '</b><small>' + a.desc + '</small></div><em>' + P.attr[a.id] + '</em><button class="plus" data-do="attr:' + a.id + '"' + (P.pts > 0 ? '' : ' disabled') + ' aria-label="Aumentar ' + a.name + '">+</button></li>').join('');
+    const stats = [['Vida', Math.ceil(P.hp) + ' / ' + ps.maxHp], ['Mana', Math.floor(P.mp) + ' / ' + ps.maxMp], ['Dano', ps.dmg.toFixed(1)], ['Poder das técnicas', ps.spell.toFixed(1)], ['Defesa', ps.def], ['Crítico', ps.crit.toFixed(1) + '%']]
+      .map(([k, v]) => '<li><span>' + k + '</span><b>' + v + '</b></li>').join('');
+    const skills = [1, 2].map(s => { const sk = SKILLS[c['s' + s]], lv = SKILL_UNLOCK['s' + s]; return '<li class="' + (P.lvl >= lv ? '' : 'off') + '"><span class="ico">' + svg(c['s' + s]) + '</span><div><b>' + sk.name + '</b><small>' + (P.lvl >= lv ? sk.cost + ' de mana · recarga ' + sk.cd + ' s' : 'Libera no nível ' + lv) + '</small><span>' + sk.desc + '</span></div></li>'; }).join('');
+    const equip = ['arma', 'armadura', 'amuleto'].map(s => { const it = P.equip[s]; return it ? this.itemCard(it) : '<li class="item empty"><div><b>' + SLOT_LABEL[s] + '</b><span>vazio</span></div></li>'; }).join('');
+    const bag = P.bag.length ? P.bag.map(it => this.itemCard(it, '<button class="btn sm" data-do="equip:' + it.id + '">Equipar</button>')).join('') : '<li class="item empty"><div><span>Nada na bolsa. Baús e inimigos deixam equipamento cair.</span></div></li>';
+    return '<header><h2>Ficha do herói</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header><div class="cols"><div>' +
+      '<div class="hero"><img src="' + (window.THUMBS ? THUMBS[c.model] : '') + '" alt=""><div><h3>' + c.name + '</h3><p>Nível ' + P.lvl + ' · ' + P.xp + ' / ' + need + ' XP</p><p class="gold"><i class="coin"></i>' + P.gold + '</p></div></div>' +
+      '<h4>Atributos' + (P.pts > 0 ? ' <em class="pts">' + P.pts + ' ponto' + (P.pts > 1 ? 's' : '') + ' para gastar</em>' : '') + '</h4><ul class="attrs">' + attrs + '</ul>' +
+      '<ul class="stats">' + stats + '</ul><h4>Técnicas</h4><ul class="skills">' + skills + '</ul></div><div>' +
+      '<h4>Equipado</h4><ul class="items">' + equip + '</ul><h4>Bolsa <small>' + P.bag.length + ' / ' + BAG_SIZE + '</small></h4><ul class="items">' + bag + '</ul></div></div>';
+  },
+  html_shop() {
+    const fd = P.forgeDmg, ff = P.forgeDef;
+    const row = (title, sub, price, cmd, off) => '<li class="offer"><div><b>' + title + '</b><span>' + sub + '</span></div><button class="btn sm" data-do="' + cmd + '"' + (off ? ' disabled' : '') + '>' + price + '</button></li>';
+    const sell = P.bag.length ? P.bag.map(it => this.itemCard(it, '<button class="btn sm alt" data-do="sell:' + it.id + '">Vender +' + it.value + '</button>')).join('') : '<li class="item empty"><div><span>Sua bolsa está vazia.</span></div></li>';
+    return '<header><h2>Bento, o Ferreiro</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header>' +
+      '<p class="say">“' + DIALOGS.bento + '”</p><p class="gold big"><i class="coin"></i>' + P.gold + ' de ouro</p>' +
+      (this.shopMsg ? '<p class="warn">' + esc(this.shopMsg) + '</p>' : '') +
+      '<div class="cols"><div><h4>Serviços</h4><ul class="offers">' +
+      row('Poção de vida', 'Recupera 45% da vida. Você tem ' + P.potions + ' de ' + POTION_MAX + '.', POTION_PRICE + ' ouro', 'potion', P.potions >= POTION_MAX) +
+      row('Afiar a arma', '+2 de dano permanente. Nível ' + fd + ' de ' + FORGE_MAX + '.', fd >= FORGE_MAX ? 'Máximo' : forgeCost(fd) + ' ouro', 'forge:dmg', fd >= FORGE_MAX) +
+      row('Reforçar a proteção', '+1 de defesa permanente. Nível ' + ff + ' de ' + FORGE_MAX + '.', ff >= FORGE_MAX ? 'Máximo' : forgeCost(ff) + ' ouro', 'forge:def', ff >= FORGE_MAX) +
+      '</ul></div><div><h4>Vender da bolsa</h4><ul class="items">' + sell + '</ul></div></div>';
+  },
+  html_pause() {
+    const c = CLASSES[P.cls];
+    return '<header><h2>Pausa</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header>' +
+      '<div class="stack"><button class="btn" data-do="close">Voltar ao jogo</button><button class="btn alt" data-do="sound">Som: ' + (Sfx.muted ? 'desligado' : 'ligado') + '</button><button class="btn alt" data-do="title">Salvar e ir ao título</button></div>' +
+      '<h4>Controles</h4><dl class="controls"><dt>Mover</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas</dd><dt>Atacar</dt><dd>clique, <kbd>J</kbd> ou <kbd>Espaço</kbd></dd><dt>Rolar</dt><dd><kbd>Shift</kbd>, <kbd>K</kbd> ou botão direito</dd>' +
+      '<dt>Técnicas</dt><dd><kbd>Q</kbd> ' + SKILLS[c.s1].name + ' · <kbd>E</kbd> ' + SKILLS[c.s2].name + '</dd><dt>Poção</dt><dd><kbd>R</kbd></dd><dt>Interagir</dt><dd><kbd>F</kbd></dd><dt>Ficha</dt><dd><kbd>C</kbd></dd><dt>Som</dt><dd><kbd>M</kbd></dd></dl>' +
+      '<p class="hint">O progresso é salvo nos marcos de pedra, ao subir de nível e ao avançar nas missões.</p>';
+  },
+  html_dead() {
+    return '<header><h2>Você tombou</h2></header><p class="say">As brasas não deixam você partir. Você desperta no último marco de pedra' + (this.lost ? ', ' + this.lost + ' de ouro mais leve.' : '.') + '</p>' +
+      '<div class="stack"><button class="btn" data-do="respawn">Levantar-se</button></div>';
+  },
+  html_victory() {
+    const s = G.stats, m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
+    return '<header><h2>Morvath enfim descansa</h2></header><p class="say">As brasas se apagam sobre Aldervane. Volte à Anciã Ysolde quando quiser, ou continue explorando.</p>' +
+      '<ul class="stats wide"><li><span>Tempo de jornada</span><b>' + m + ' min ' + String(sec).padStart(2, '0') + ' s</b></li><li><span>Inimigos derrotados</span><b>' + s.kills + '</b></li><li><span>Quedas</span><b>' + s.deaths + '</b></li><li><span>Nível alcançado</span><b>' + P.lvl + '</b></li></ul>' +
+      '<div class="stack"><button class="btn" data-do="close">Continuar explorando</button></div>';
+  },
+
+  /* ----- título e escolha de classe ----- */
+  showTitle() {
+    G.state = 'title'; Input.clear();
+    $('hud').hidden = true; $('title').hidden = false; $('title-main').hidden = false; $('class-select').hidden = true;
+    $('loading').hidden = true; document.querySelector('.title-actions').hidden = false;
+    $('btn-continue').hidden = !loadSave();
+  },
+  showClasses() {
+    const bar = (label, v) => '<li><span>' + label + '</span><i style="--v:' + v + '"></i></li>';
+    const meta = { cavaleiro: [5, 3, 2], mago: [2, 5, 4], arqueiro: [3, 4, 5] };
+    $('class-cards').innerHTML = Object.keys(CLASSES).map(id => {
+      const c = CLASSES[id], m = meta[id];
+      return '<button class="card" data-cls="' + id + '"><img src="' + (window.THUMBS ? THUMBS[c.model] : '') + '" alt=""><h3>' + c.name + '</h3><p>' + c.desc + '</p>' +
+        '<ul class="pips">' + bar('Resistência', m[0]) + bar('Dano', m[1]) + bar('Alcance', m[2]) + '</ul>' +
+        '<p class="tech"><span>' + svg(c.s1) + SKILLS[c.s1].name + '</span><span>' + svg(c.s2) + SKILLS[c.s2].name + '</span></p><em>Jogar</em></button>';
+    }).join('');
+    $('class-warn').hidden = !loadSave();
+    $('title-main').hidden = true; $('class-select').hidden = false;
+  },
+  enterGame() {
+    $('title').hidden = true; $('hud').hidden = false; $('panel').hidden = true; $('dialog').hidden = true;
+    this.panel = null; this.dlg = null; G.state = 'play'; Input.clear();
+    this.setupSlots(); snapCam();
+    this.zoneBanner(ZONES[G.zone].name);
+  }
+};
+
+/* ---------- início e laço principal (chamado pelo render3d.js quando os modelos carregam) ---------- */
+function boot() {
+  bindInput();
+  const start = data => {
+    if (data && data.save && data.save.p) { try { applySave(data.save, true); UI.enterGame(); } catch (e) { UI.showTitle(); } }
+    else UI.showTitle();
+    let last = performance.now();
+    const loop = now => {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+      Input.tick(dt);
+      update(dt);
+      Render.frame(dt);
+      UI.hud();
+    };
+    requestAnimationFrame(loop);
+  };
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => (G.state === 'title' ? {} : { save: serialize() }));
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+}

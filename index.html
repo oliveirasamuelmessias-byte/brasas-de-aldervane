@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Brasas de Aldervane</title>
+<meta name="claude:search" content="Brasas de Aldervane é um RPG de ação em tempo real em 3D para navegador, de fantasia medieval, visto de cima. O jogador escolhe entre Cavaleiro, Mago e Arqueiro, luta contra gosmas, lobos, goblins, cavaleiros caídos e chefes, sobe de nível, distribui atributos, equipa itens e cumpre missões da vila até a cripta. Visual low-poly colorido com heróis de rosto escuro e olhos brilhantes, em azul-marinho, dourado e verde-água. Também chamado de action RPG, hack and slash ou jogo de aventura top-down.">
+<meta name="description" content="RPG de ação em 3D para jogar no navegador. Escolha entre Cavaleiro, Mago e Arqueiro, limpe o bosque e desça à cripta de Aldervane.">
+<meta name="theme-color" content="#141128">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Brasas de Aldervane">
+<meta property="og:description" content="RPG de ação em 3D para jogar no navegador. Escolha entre Cavaleiro, Mago e Arqueiro, limpe o bosque e desça à cripta de Aldervane.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141128'/%3E%3Cpath d='M32 8c4 10 14 14 14 27a14 14 0 0 1-28 0c0-6 3-9 6-13 1 5 3 7 5 8 0-8 1-15 3-22z' fill='%23ffb943'/%3E%3Cpath d='M32 34c3 4 6 6 6 11a6 6 0 0 1-12 0c0-4 3-6 6-11z' fill='%23bd2042'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Mundo do jogo Brasas de Aldervane"></canvas>
+<div id="floaters" aria-hidden="true"></div>
+<div id="hurt"></div>
+
+<!-- ===== Interface durante o jogo ===== -->
+<div id="hud" hidden>
+  <div class="vitals">
+    <button class="crest" id="btn-crest" aria-label="Abrir a ficha do herói"><span id="lvl">1</span><em id="pts-badge" hidden>+</em></button>
+    <div class="bars">
+      <div class="bar hp"><i id="hp-fill"></i><span id="hp-txt"></span></div>
+      <div class="bar mp"><i id="mp-fill"></i><span id="mp-txt"></span></div>
+      <div class="bar st"><i id="st-fill"></i></div>
+      <div class="bar xp"><i id="xp-fill"></i></div>
+    </div>
+  </div>
+  <div class="sys">
+    <button id="btn-char">Ficha <kbd>C</kbd></button>
+    <button id="btn-pause">Pausa <kbd>Esc</kbd></button>
+    <button id="btn-sound" aria-pressed="true">Som</button>
+  </div>
+  <div id="toasts"></div>
+
+  <div class="side">
+    <canvas id="minimap" width="208" height="136" aria-label="Mapa"></canvas>
+    <div class="purse">
+      <span><i class="coin"></i><b id="gold">0</b></span>
+      <span><img id="purse-pot" alt="Poções"><b id="pots">3</b></span>
+    </div>
+    <div class="quest"><h3>Missão</h3><p id="quest-txt"></p></div>
+  </div>
+
+  <div id="bossbar" hidden><span id="boss-name"></span><div class="bar boss"><i id="boss-fill"></i></div></div>
+  <div id="zone-banner"></div>
+  <div id="levelup"><b></b><span></span></div>
+  <button id="prompt" hidden><kbd>F</kbd><span id="prompt-txt"></span></button>
+
+  <div id="joy"><div id="joy-base"><div id="joy-knob"></div></div></div>
+
+  <div id="actions">
+    <button class="slot" data-act="potion" id="slot-potion" aria-label="Beber poção">
+      <img id="slot-pot-img" alt=""><i class="cd"></i><kbd>R</kbd><b class="count" id="slot-pots">3</b>
+    </button>
+    <button class="slot" data-act="s1" id="slot-s1"><span class="ico"></span><i class="cd"></i><kbd>Q</kbd><b class="lock"></b></button>
+    <button class="slot" data-act="s2" id="slot-s2"><span class="ico"></span><i class="cd"></i><kbd>E</kbd><b class="lock"></b></button>
+    <button class="slot" data-act="dash" id="slot-dash" aria-label="Rolar"><span class="ico"></span><i class="cd"></i><kbd>Shift</kbd></button>
+    <button class="slot big" data-act="attack" id="slot-attack" aria-label="Atacar"><span class="ico"></span><kbd>J</kbd></button>
+  </div>
+</div>
+
+<!-- ===== Tela de título e escolha de classe ===== -->
+<section id="title">
+  <div id="title-main">
+    <p class="eyebrow">RPG de ação · fantasia medieval</p>
+    <h1>Brasas <span>de</span> Aldervane</h1>
+    <p class="lede">O Barão Morvath recusou o próprio túmulo. Limpe o bosque, tome a chave do carcereiro e desça à cripta sob as ruínas.</p>
+    <p id="loading">Preparando os modelos…</p>
+    <div class="title-actions" hidden>
+      <button class="btn" id="btn-new">Nova jornada</button>
+      <button class="btn alt" id="btn-continue" hidden>Continuar jornada</button>
+    </div>
+    <dl class="controls desk">
+      <dt>Mover</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd>
+      <dt>Atacar</dt><dd>clique ou <kbd>J</kbd></dd>
+      <dt>Rolar</dt><dd><kbd>Shift</kbd> ou botão direito</dd>
+      <dt>Técnicas</dt><dd><kbd>Q</kbd> <kbd>E</kbd></dd>
+      <dt>Poção</dt><dd><kbd>R</kbd></dd>
+      <dt>Interagir</dt><dd><kbd>F</kbd></dd>
+    </dl>
+    <p class="controls touchonly">No celular: alavanca do lado esquerdo, ações do lado direito. Deitar o aparelho dá mais campo de visão.</p>
+    <p class="credit">Versão 0.1 · feito com three.js</p>
+  </div>
+  <div id="class-select" hidden>
+    <h2>Escolha seu herói</h2>
+    <div id="class-cards"></div>
+    <p class="warn" id="class-warn" hidden>Começar uma nova jornada substitui a jornada salva.</p>
+    <button class="btn alt sm" id="btn-back">Voltar</button>
+  </div>
+</section>
+
+<!-- ===== Diálogo ===== -->
+<section id="dialog" hidden>
+  <h3 id="dlg-name"></h3>
+  <p id="dlg-text"></p>
+  <button class="btn sm" id="dlg-next">Continuar</button>
+</section>
+
+<!-- ===== Painéis (ficha, forja, pausa, derrota, vitória) ===== -->
+<section id="panel" hidden><div class="sheet" id="panel-body"></div></section>
+
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="assets/models.js"></script>
+<script type="module" src="js/render3d.js"></script>
+</body>
+</html>
