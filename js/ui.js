@@ -35,6 +35,41 @@ const Input = {
   }
 };
 
+/* ---------- tela cheia e aplicativo instalável ---------- */
+const Full = {
+  ok() { return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); },
+  on() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+  toggle() {
+    const el = document.documentElement;
+    try {
+      if (this.on()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else { const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => { }); }
+    } catch (e) { /* sem tela cheia neste navegador */ }
+  },
+  label() { return this.on() ? 'Sair da tela cheia' : 'Tela cheia'; },
+  sync() { $('btn-full').textContent = Full.label(); if (UI.panel && UI.panel.kind === 'pause') UI.renderPanel(); }
+};
+const App = {
+  evt: null,
+  top() { try { return window.top === window; } catch (e) { return false; } },
+  installed() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches; } catch (e) { return false; } },
+  ios() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); },
+  init() {
+    const btn = $('btn-install');
+    // Chrome, Edge e Android avisam quando o jogo pode ser instalado
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); this.evt = e; btn.hidden = false; });
+    window.addEventListener('appinstalled', () => { this.evt = null; btn.hidden = true; $('install-hint').hidden = true; });
+    // o Safari do iPhone não avisa: o botão mostra o caminho
+    if (this.ios() && this.top() && !this.installed()) btn.hidden = false;
+    // guarda os arquivos para o jogo abrir mesmo sem internet
+    if ('serviceWorker' in navigator && this.top() && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { });
+  },
+  install() {
+    if (this.evt) { const e = this.evt; this.evt = null; $('btn-install').hidden = true; e.prompt(); return; }
+    const h = $('install-hint'); h.hidden = !h.hidden;
+  }
+};
+
 function setTouch() {
   if (Input.touch) return;
   Input.touch = true; Input.mode = 'keys'; document.body.classList.add('touch');
@@ -96,6 +131,23 @@ function bindInput() {
   });
   window.addEventListener('pointerup', e => { if (e.pointerType !== 'touch' && e.button === 0) Input.mouseDown = false; });
   window.addEventListener('contextmenu', e => e.preventDefault());
+  // o zoom do navegador atrapalha o jogo: bloqueia a pinça (tela e touchpad), Ctrl+roda e o toque duplo
+  window.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener('dblclick', e => e.preventDefault());
+  // nos controles do jogo o toque não vira gesto do navegador (toque duplo, lupa, arrastar a página)
+  for (const id of ['game', 'joy', 'actions']) $(id).addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  // se mesmo assim a tela ampliar, volta sozinha ao tamanho normal
+  const vv = window.visualViewport, meta = document.querySelector('meta[name="viewport"]');
+  if (vv && meta) {
+    let wait = 0;
+    vv.addEventListener('resize', () => {
+      if (vv.scale < 1.02) return;
+      clearTimeout(wait);
+      wait = setTimeout(() => { const c = meta.content; meta.content = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no'; requestAnimationFrame(() => { meta.content = c; }); Input.clear(); }, 180);
+    });
+  }
 
   // alavanca virtual: nasce onde o dedo encosta, na metade esquerda da tela
   const joy = $('joy'), base = $('joy-base'), knob = $('joy-knob'), J = Input.joy, MAX = 52;
@@ -141,6 +193,11 @@ function bindInput() {
     Sfx.resume(); const s = loadSave(); if (!s) return;
     applySave(s, false); UI.enterGame();
   });
+  $('btn-full').hidden = !Full.ok();
+  $('btn-full').addEventListener('click', () => { Sfx.play('ui'); Full.toggle(); });
+  document.addEventListener('fullscreenchange', Full.sync); document.addEventListener('webkitfullscreenchange', Full.sync);
+  $('btn-install').addEventListener('click', () => { Sfx.play('ui'); App.install(); });
+  App.init();
   $('class-cards').addEventListener('click', e => {
     const card = e.target.closest('[data-cls]'); if (!card) return;
     Sfx.resume(); Sfx.play('quest');
@@ -263,6 +320,7 @@ const UI = {
       case 'potion': this.shopMsg = buyPotion(); break;
       case 'forge': this.shopMsg = buyForge(b); break;
       case 'sound': this.toggleSound(); return;
+      case 'full': Full.toggle(); return;
       case 'respawn': $('panel').hidden = true; this.panel = null; respawnPlayer(); return;
       case 'title': saveGame(); this.closePanel(); this.showTitle(); return;
     }
@@ -304,7 +362,7 @@ const UI = {
   html_pause() {
     const c = CLASSES[P.cls];
     return '<header><h2>Pausa</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header>' +
-      '<div class="stack"><button class="btn" data-do="close">Voltar ao jogo</button><button class="btn alt" data-do="sound">Som: ' + (Sfx.muted ? 'desligado' : 'ligado') + '</button><button class="btn alt" data-do="title">Salvar e ir ao título</button></div>' +
+      '<div class="stack"><button class="btn" data-do="close">Voltar ao jogo</button><button class="btn alt" data-do="sound">Som: ' + (Sfx.muted ? 'desligado' : 'ligado') + '</button>' + (Full.ok() ? '<button class="btn alt" data-do="full">' + Full.label() + '</button>' : '') + '<button class="btn alt" data-do="title">Salvar e ir ao título</button></div>' +
       '<h4>Controles</h4><dl class="controls"><dt>Mover</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas</dd><dt>Atacar</dt><dd>clique, <kbd>J</kbd> ou <kbd>Espaço</kbd></dd><dt>Rolar</dt><dd><kbd>Shift</kbd>, <kbd>K</kbd> ou botão direito</dd>' +
       '<dt>Técnicas</dt><dd><kbd>Q</kbd> ' + SKILLS[c.s1].name + ' · <kbd>E</kbd> ' + SKILLS[c.s2].name + '</dd><dt>Poção</dt><dd><kbd>R</kbd></dd><dt>Interagir</dt><dd><kbd>F</kbd></dd><dt>Ficha</dt><dd><kbd>C</kbd></dd><dt>Som</dt><dd><kbd>M</kbd></dd></dl>' +
       '<p class="hint">O progresso é salvo nos marcos de pedra, ao subir de nível e ao avançar nas missões.</p>';
