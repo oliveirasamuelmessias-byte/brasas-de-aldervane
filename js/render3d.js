@@ -136,6 +136,19 @@ const FIGS = {
   Arqueiro: { h: 1.2, c: 0.6, blob: 0.4, make: b => b.model('Arqueiro', { s: HS, glow: glowArq }) },
   ysolde: { h: 1.47, c: 0.6, blob: 0.42, make: b => b.model('Mago', { s: HS, recolor: { '773cc4': '#eadfc6', 'ffb943': '#14768f', 'bd2042': '#158562' } }) },
   tome: { h: 1.33, c: 0.6, blob: 0.42, make: b => b.model('Cavaleiro', { s: HS, recolor: { '14768f': '#bd2042', 'bd2042': '#14768f' } }) },
+  ravi: { h: 1.2, c: 0.6, blob: 0.4, make: b => b.model('Arqueiro', { s: HS, glow: glowArq, recolor: { '158562': '#14768f', 'bd2042': '#f6ead0' } }) },
+  celia: { h: 1.47, c: 0.6, blob: 0.42, make: b => b.model('Mago', { s: HS, recolor: { '773cc4': '#158562', 'bd2042': '#f6ead0' } }) },
+  aldric: { h: 1.33, c: 0.6, blob: 0.3, alpha: 0.62, hover: 0.14, make: b => b.model('Cavaleiro', { s: HS, recolor: { '14768f': '#6fb6d8', 'bbdeef': '#e6f6ff', 'ffb943': '#bfe9f5', 'bd2042': '#8fd0e6', 'a45030': '#7d9fc0', '532939': '#5a7fa8', '45ffdc': '#ffffff' } }) },
+  mira: {
+    h: 1.2, c: 0.5, blob: 0.4, make: b => {
+      chibi(b, { torso: '#bd2042', arm: '#bd2042', head: '#cf753b', eye: '#45ffdc', leg: '#35405b', belt: '#532939' });
+      b.add(box(0.6, 0.1, 0.52), '#158562', { p: [0, 1.09, 0] });                        // gorro
+      b.add(box(0.4, 0.12, 0.36), '#158562', { p: [0, 1.19, 0] });
+      b.add(cyl(0.1, 0.1, 0.62, 7), '#a45030', { p: [0, 0.5, -0.24], r: [0, 0, Math.PI / 2] });   // feixe de lenha nas costas
+      b.add(cyl(0.09, 0.09, 0.56, 7), '#cf753b', { p: [0, 0.66, -0.26], r: [0, 0, Math.PI / 2] });
+      b.model('Machado', { s: 0.8, p: [-0.4, 0.2, 0.12], r: AXE_R });
+    }
+  },
   bento: {
     h: 1.15, c: 0.5, blob: 0.4, make: b => {
       chibi(b, { torso: '#f6ead0', arm: '#cf753b', head: '#35405b', eye: '#ffb943', leg: '#532939' });
@@ -467,6 +480,7 @@ function buildObjects(parent) {
   for (let i = 0; i < 4; i++) { const l = new THREE.PointLight('#ffa860', 0, 8, 1.6); objs.torchLights.push(l); scene.add(l); }
   for (const n of NPCS) {
     const f = makeFig(n.id); f.root.position.set(n.tx + 0.5, 0, n.ty + 0.5); f.npc = n; parent.add(f.root); objs.npcs[n.id] = f;
+    if (n.ghost) { f.mat.transparent = true; f.mat.opacity = f.def.alpha || 0.6; f.body.castShadow = false; }
   }
   // "!" dourado sobre quem tem missão a dar
   const bang = new Builder().add(box(0.12, 0.34, 0.12), '#ffb943', { p: [0, 0.3, 0], glow: true }).add(box(0.12, 0.12, 0.12), '#ffb943', { p: [0, 0, 0], glow: true }).build();
@@ -715,11 +729,13 @@ function syncObjects(dt, t) {
     const nearP = G.state !== 'title' && dist(x, y, P.x, P.y) < 150;
     f.face = angTo(f.face, nearP ? Math.atan2(P.y - y, P.x - x) : Math.PI / 2, 1 - Math.exp(-6 * dt));
     f.root.rotation.y = Math.PI / 2 - f.face;
+    f.root.position.set(n.tx + 0.5, n.ghost ? (f.def.hover || 0.1) + Math.sin(t * 1.7) * 0.05 : 0, n.ty + 0.5);   // o espectro muda de lugar ao longo da trilha
     f.tilt.scale.y = 1 + Math.sin(t * 2.2 + n.tx) * 0.02;
   }
-  const q = G.quest.stage, b = objs.bang;
-  b.visible = G.state !== 'title' && (q === 0 || q === 2);
-  if (b.visible) { b.position.set(9.5, 2.05 + Math.sin(t * 3) * 0.08, 30.5); b.rotation.y = t * 2; }
+  // "!" dourado sobre quem o passo atual da trilha manda procurar
+  const qs = QUESTS[G.quest.step], b = objs.bang, tf = G.state !== 'title' && qs && qs.t === 'talk' ? objs.npcs[qs.npc] : null;
+  b.visible = !!tf;
+  if (tf) { b.position.set(tf.npc.tx + 0.5, tf.def.h * FIG_S + 0.78 + Math.sin(t * 3) * 0.08, tf.npc.ty + 0.5); b.rotation.y = t * 2; }
   const n = G.near;
   marker.visible = !!n && G.state === 'play';
   if (marker.visible) { marker.position.set(n.x * U, (n.kind === 'npc' ? 1.85 : n.kind === 'way' ? 2.45 : 1.15) + Math.sin(t * 5) * 0.08, n.y * U); marker.rotation.y = t * 3; }
@@ -767,6 +783,32 @@ function syncParts() {
   }
   pools.ring.end();
   parts.count = n; parts.instanceMatrix.needsUpdate = true; if (parts.instanceColor) parts.instanceColor.needsUpdate = true;
+}
+/* ---------- etiquetas: nível sobre os inimigos e nome sobre os personagens ---------- */
+const tags = new Map();   // dono (inimigo ou personagem) -> elemento
+function tagAt(owner, text, cls, x, y, h) {
+  let el = tags.get(owner);
+  if (!el) { el = document.createElement('div'); el._k = ''; floatersEl.appendChild(el); tags.set(owner, el); }
+  const k = cls + '|' + text;
+  if (el._k !== k) { el._k = k; el.className = 'tag ' + cls; el.textContent = text; }
+  _p.set(x * U, h, y * U).project(camera);
+  el.style.transform = 'translate(' + ((_p.x * 0.5 + 0.5) * window.innerWidth).toFixed(1) + 'px,' + ((-_p.y * 0.5 + 0.5) * window.innerHeight).toFixed(1) + 'px) translate(-50%,-100%)';
+  el._seen = frameN;
+}
+function syncTags() {
+  if (G.state !== 'title') {
+    for (const [e, f] of figs) {   // cor pela diferença para o nível do herói
+      if (e.dead || !f.root.visible || e.alpha < 0.3 || dist(e.x, e.y, P.x, P.y) > 560) continue;
+      const g = e.lvl - P.lvl;
+      tagAt(e, 'Nv ' + e.lvl, g >= 3 ? 'danger' : g >= 1 ? 'hi' : g <= -2 ? 'low' : '', e.x, e.y, (f.def.h + (f.def.hover || 0) + (f.bar ? 0.52 : 0.2)) * FIG_S);
+    }
+    for (const id in objs.npcs) {
+      const f = objs.npcs[id], n = f.npc, x = (n.tx + 0.5) * TILE, y = (n.ty + 0.5) * TILE;
+      if (dist(x, y, P.x, P.y) > 340 || (G.near && G.near.kind === 'npc' && G.near.id === id)) continue;
+      tagAt(n, n.name, 'npc', x, y, (f.def.h + (n.ghost ? 0.3 : 0.16)) * FIG_S);
+    }
+  }
+  for (const [o, el] of tags) if (el._seen !== frameN) { el.remove(); tags.delete(o); }
 }
 const ftMap = new Map();
 function syncFloaters() {
@@ -851,8 +893,10 @@ function drawMinimap() {
   c.drawImage(mmBase, 0, 0);
   if (!G.flags.door) { c.fillStyle = '#ffb943'; c.fillRect(72 * 2, 41 * 2, 6, 2); }
   for (const it of G.inter) if (it.kind === 'way') { c.fillStyle = it.lit ? '#45ffdc' : '#35405b'; c.fillRect(it.tx * 2 - 1, it.ty * 2 - 1, 4, 4); }
-  const q = QUEST_TARGET[G.quest.stage];
-  if (q && blink && G.quest.stage < 5) { c.fillStyle = '#ffb943'; c.beginPath(); c.arc(q[0] * 2 + 1, q[1] * 2 + 1, 4, 0, 7); c.fill(); }
+  c.fillStyle = '#f6ead0';   // personagens do caminho
+  for (const n of NPCS) c.fillRect(n.tx * 2 - 1, n.ty * 2 - 1, 3, 3);
+  const q = questTarget();
+  if (q && blink) { c.fillStyle = '#ffb943'; c.beginPath(); c.arc(q[0] * 2 + 1, q[1] * 2 + 1, 4, 0, 7); c.fill(); }
   c.fillStyle = '#141128'; c.beginPath(); c.arc(P.x * U * 2, P.y * U * 2, 4, 0, 7); c.fill();
   c.fillStyle = '#ffffff'; c.beginPath(); c.arc(P.x * U * 2, P.y * U * 2, 2.6, 0, 7); c.fill();
 }
@@ -907,6 +951,7 @@ function frame(dt) {
   syncLights(t, title);
   renderer.render(scene, camera);
   syncFloaters();
+  syncTags();
   if (!title && frameN % 6 === 0) drawMinimap();
   if (api.auto && G.state === 'play' && quality > 0 && !document.hidden) {   // se o aparelho não dá conta, alivia sombras e resolução
     perfT += dt; perfN++;

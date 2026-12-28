@@ -142,6 +142,7 @@ function genWorld() {
   reserve(12, 33, 1);
   for (const s of SPAWNS) reserve(s[1], s[2], 1);
   for (const o of [...CHESTS, ...WAYSTONES, ...NPCS]) reserve(o.tx, o.ty, 1);
+  for (const n of NPCS) for (const s of n.spots || []) reserve(s[1], s[2], 1);
   for (const [x, y] of BARRELS) reserve(x, y, 0);
 
   /* ----- Árvores e pedras soltas nas clareiras, entulho nas ruínas ----- */
@@ -157,7 +158,7 @@ function genWorld() {
   for (const [i, t] of scatter) b[i] = t;
 
   /* ----- Objetos interativos ocupam o ladrilho ----- */
-  for (const o of [...CHESTS, ...WAYSTONES, ...NPCS]) {
+  for (const o of [...CHESTS, ...WAYSTONES, ...NPCS.filter(n => !n.ghost)]) {   // fantasmas não bloqueiam o caminho
     for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const i = tIdx(o.tx + ox, o.ty + oy);
       if (b[i] === B_TREE || b[i] === B_ROCK) { b[i] = B_NONE; if (g[i] === G_FOREST) g[i] = G_GRASS; }

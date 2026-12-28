@@ -252,6 +252,9 @@ const UI = {
     this.set('lvl', 'text', String(P.lvl)); this.set('pts-badge', 'hidden', P.pts <= 0);
     this.set('gold', 'text', String(P.gold)); this.set('pots', 'text', String(P.potions)); this.set('slot-pots', 'text', String(P.potions));
     this.set('quest-txt', 'text', questText());
+    const qh = questHead(), low = P.lvl < qh.lvl;
+    this.set('quest-name', 'text', qh.name); this.set('quest-lvl', 'hidden', !qh.lvl);
+    if (qh.lvl) { this.set('quest-lvl', 'text', 'Nível ' + qh.lvl); if (this.cache.qlow !== low) { this.cache.qlow = low; $('quest-lvl').classList.toggle('low', low); } }
     for (const s of [1, 2]) {
       const sk = SKILLS[c['s' + s]], locked = P.lvl < SKILL_UNLOCK['s' + s], id = 'slot-s' + s, el = $(id);
       const st = locked ? 'locked' : P['cd' + s] > 0 ? 'cool' : P.mp < sk.cost ? 'nomana' : 'ok';
@@ -262,7 +265,7 @@ const UI = {
     this.set('slot-potion', '--cd', pct(P.potCd / 1));
     const b = G.bossRef, showBoss = !!b && !b.dead;
     this.set('bossbar', 'hidden', !showBoss);
-    if (showBoss) { this.set('boss-name', 'text', b.def.name); this.set('boss-fill', 'width', pct(b.hp / b.maxHp)); }
+    if (showBoss) { this.set('boss-name', 'text', b.def.name + ' · Nv ' + b.lvl); this.set('boss-fill', 'width', pct(b.hp / b.maxHp)); }
     const n = G.state === 'play' ? G.near : null;
     this.set('prompt', 'hidden', !n);
     if (n) this.set('prompt-txt', 'text', promptLabel(n));
@@ -295,7 +298,7 @@ const UI = {
   /* ----- painéis ----- */
   openPanel(kind, closable) {
     if (G.state !== 'play' && G.state !== 'panel') return;
-    this.panel = { kind, closable }; G.state = 'panel'; Input.clear();
+    this.panel = { kind, closable }; G.state = 'panel'; Input.clear(); G.ps = pStats();
     $('panel').hidden = false; $('panel').dataset.kind = kind;
     this.renderPanel(); $('panel-body').scrollTop = 0;
   },
@@ -329,8 +332,11 @@ const UI = {
     this.renderPanel();
   },
   itemIcon(it) { return '<img class="thumb" src="' + (window.THUMBS ? THUMBS[it.model] || THUMBS.Gema : '') + '" alt="">'; },
-  itemCard(it, action) {
-    return '<li class="item rar' + it.rar + '">' + this.itemIcon(it) + '<div><b>' + esc(it.name) + '</b><small>' + RARITY[it.rar].name + ' · ' + SLOT_LABEL[it.slot] + '</small><span>' + itemStatsText(it) + '</span></div>' + (action || '') + '</li>';
+  // cmp: compara o Poder com o do item equipado no mesmo espaço
+  itemCard(it, action, cmp) {
+    const pw = itemPower(it), eq = cmp ? itemPower(P.equip[it.slot]) : pw;
+    const mark = !cmp ? '' : pw > eq ? ' <i class="cmp up">▲ melhor</i>' : pw < eq ? ' <i class="cmp down">▼ pior</i>' : ' <i class="cmp">= igual</i>';
+    return '<li class="item rar' + it.rar + '">' + this.itemIcon(it) + '<div><b>' + esc(it.name) + '</b><small>' + RARITY[it.rar].name + ' · ' + SLOT_LABEL[it.slot] + ' · <em>Poder ' + pw + '</em>' + mark + '</small><span>' + itemStatsText(it) + '</span></div>' + (action || '') + '</li>';
   },
   html_char() {
     const c = CLASSES[P.cls], ps = G.ps, need = xpForLevel(P.lvl);
@@ -339,19 +345,20 @@ const UI = {
       .map(([k, v]) => '<li><span>' + k + '</span><b>' + v + '</b></li>').join('');
     const skills = [1, 2].map(s => { const sk = SKILLS[c['s' + s]], lv = SKILL_UNLOCK['s' + s]; return '<li class="' + (P.lvl >= lv ? '' : 'off') + '"><span class="ico">' + svg(c['s' + s]) + '</span><div><b>' + sk.name + '</b><small>' + (P.lvl >= lv ? sk.cost + ' de mana · recarga ' + sk.cd + ' s' : 'Libera no nível ' + lv) + '</small><span>' + sk.desc + '</span></div></li>'; }).join('');
     const equip = ['arma', 'armadura', 'amuleto'].map(s => { const it = P.equip[s]; return it ? this.itemCard(it) : '<li class="item empty"><div><b>' + SLOT_LABEL[s] + '</b><span>vazio</span></div></li>'; }).join('');
-    const bag = P.bag.length ? P.bag.map(it => this.itemCard(it, '<button class="btn sm" data-do="equip:' + it.id + '">Equipar</button>')).join('') : '<li class="item empty"><div><span>Nada na bolsa. Baús e inimigos deixam equipamento cair.</span></div></li>';
+    const bag = P.bag.length ? P.bag.map(it => this.itemCard(it, '<button class="btn sm" data-do="equip:' + it.id + '">Equipar</button>', true)).join('') : '<li class="item empty"><div><span>Nada na bolsa. Baús e inimigos deixam equipamento cair.</span></div></li>';
     return '<header><h2>Ficha do herói</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header><div class="cols"><div>' +
       '<div class="hero"><img src="' + (window.THUMBS ? THUMBS[c.model] : '') + '" alt=""><div><h3>' + c.name + '</h3><p>Nível ' + P.lvl + ' · ' + P.xp + ' / ' + need + ' XP</p><p class="gold"><i class="coin"></i>' + P.gold + '</p></div></div>' +
       '<h4>Atributos' + (P.pts > 0 ? ' <em class="pts">' + P.pts + ' ponto' + (P.pts > 1 ? 's' : '') + ' para gastar</em>' : '') + '</h4><ul class="attrs">' + attrs + '</ul>' +
       '<ul class="stats">' + stats + '</ul><h4>Técnicas</h4><ul class="skills">' + skills + '</ul></div><div>' +
-      '<h4>Equipado</h4><ul class="items">' + equip + '</ul><h4>Bolsa <small>' + P.bag.length + ' / ' + BAG_SIZE + '</small></h4><ul class="items">' + bag + '</ul></div></div>';
+      '<h4>Equipado</h4><ul class="items">' + equip + '</ul><h4>Bolsa <small>' + P.bag.length + ' / ' + BAG_SIZE + '</small></h4><ul class="items">' + bag + '</ul>' +
+      '<p class="hint">Épico vale mais que Raro, e Raro vale mais que Comum. O número de Poder resume a força de cada item; as setas comparam com o que está equipado.</p></div></div>';
   },
   html_shop() {
     const fd = P.forgeDmg, ff = P.forgeDef;
     const row = (title, sub, price, cmd, off) => '<li class="offer"><div><b>' + title + '</b><span>' + sub + '</span></div><button class="btn sm" data-do="' + cmd + '"' + (off ? ' disabled' : '') + '>' + price + '</button></li>';
-    const sell = P.bag.length ? P.bag.map(it => this.itemCard(it, '<button class="btn sm alt" data-do="sell:' + it.id + '">Vender +' + it.value + '</button>')).join('') : '<li class="item empty"><div><span>Sua bolsa está vazia.</span></div></li>';
+    const sell = P.bag.length ? P.bag.map(it => this.itemCard(it, '<button class="btn sm alt" data-do="sell:' + it.id + '">Vender +' + it.value + '</button>', true)).join('') : '<li class="item empty"><div><span>Sua bolsa está vazia.</span></div></li>';
     return '<header><h2>Bento, o Ferreiro</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header>' +
-      '<p class="say">“' + DIALOGS.bento + '”</p><p class="gold big"><i class="coin"></i>' + P.gold + ' de ouro</p>' +
+      '<p class="say">“' + NPC_LINES.bento + '”</p><p class="gold big"><i class="coin"></i>' + P.gold + ' de ouro</p>' +
       (this.shopMsg ? '<p class="warn">' + esc(this.shopMsg) + '</p>' : '') +
       '<div class="cols"><div><h4>Serviços</h4><ul class="offers">' +
       row('Poção de vida', 'Recupera 45% da vida. Você tem ' + P.potions + ' de ' + POTION_MAX + '.', POTION_PRICE + ' ouro', 'potion', P.potions >= POTION_MAX) +
@@ -365,6 +372,7 @@ const UI = {
       '<div class="stack"><button class="btn" data-do="close">Voltar ao jogo</button><button class="btn alt" data-do="sound">Som: ' + (Sfx.muted ? 'desligado' : 'ligado') + '</button>' + (Full.ok() ? '<button class="btn alt" data-do="full">' + Full.label() + '</button>' : '') + '<button class="btn alt" data-do="title">Salvar e ir ao título</button></div>' +
       '<h4>Controles</h4><dl class="controls"><dt>Mover</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas</dd><dt>Atacar</dt><dd>clique, <kbd>J</kbd> ou <kbd>Espaço</kbd></dd><dt>Rolar</dt><dd><kbd>Shift</kbd>, <kbd>K</kbd> ou botão direito</dd>' +
       '<dt>Técnicas</dt><dd><kbd>Q</kbd> ' + SKILLS[c.s1].name + ' · <kbd>E</kbd> ' + SKILLS[c.s2].name + '</dd><dt>Poção</dt><dd><kbd>R</kbd></dd><dt>Interagir</dt><dd><kbd>F</kbd></dd><dt>Ficha</dt><dd><kbd>C</kbd></dd><dt>Som</dt><dd><kbd>M</kbd></dd></dl>' +
+      '<p class="hint">O nível sobre a cabeça das criaturas mostra a força delas: acima do seu, batem mais forte e aguentam mais. Cada missão indica o nível recomendado.</p>' +
       '<p class="hint">O progresso é salvo nos marcos de pedra, ao subir de nível e ao avançar nas missões.</p>';
   },
   html_dead() {

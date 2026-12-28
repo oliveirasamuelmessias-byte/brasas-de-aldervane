@@ -1,12 +1,19 @@
 # Brasas de Aldervane
 
-RPG de ação em 3D para jogar no navegador, de fantasia medieval e visto de cima. Versão 0.2, um protótipo curto.
+RPG de ação em 3D para jogar no navegador, de fantasia medieval e visto de cima. Versão 0.3, um protótipo curto.
 
 **Jogar agora:** https://oliveirasamuelmessias-byte.github.io/brasas-de-aldervane/
 
 ![Luta contra Grumak, o Carcereiro](lancamento/tela-5-grumak.png)
 
 O Barão Morvath recusou o próprio túmulo, e a sombra dele apodrece o bosque de Aldervane. Escolha entre Cavaleiro, Mago e Arqueiro, limpe o bosque, tome a chave do carcereiro e desça à cripta sob as ruínas.
+
+## Níveis, missões e itens
+
+- **Um degrau por vez.** São sete missões, uma para cada nível de 1 a 7. Cada região tem inimigos do nível da missão dela, e o herói chega a cada missão no nível certo se cumprir a anterior.
+- **Nível sobre a cabeça.** Todo inimigo mostra o nível (`Nv`). Acima do seu nível ele aguenta mais e bate mais forte; abaixo, cai depressa. Enfrentar um chefe antes da hora é possível, mas pesa.
+- **Gente no caminho.** Ysolde e o Guarda Tomé na vila, Mira na bifurcação do bosque, Ravi na ponte, a Irmã Célia no portão das ruínas e o espectro de Sir Aldric na cripta dão as missões, as recompensas e a direção do próximo passo. O ponto que pisca no mapa mostra para onde ir.
+- **Raridade manda.** Épico é sempre melhor que Raro, e Raro é sempre melhor que Comum, em armas, escudos e amuletos. O número de **Poder** resume a força de cada item, e as setas ▲ ▼ comparam com o que está equipado.
 
 ## Controles
 

@@ -12,7 +12,7 @@ const G = {
   state: 'title',           // title | play | dialog | panel | dead | victory
   time: 0, enemies: [], shots: [], hazards: [], pickups: [], parts: [], texts: [], inter: [], barrels: [],
   flags: { key: false, door: false, ogro: false, boss: false },
-  quest: { stage: 0, kills: 0 }, chests: {}, ways: {},
+  quest: { step: 0, n: 0 }, chests: {}, ways: {},   // step: passo atual da trilha (QUESTS) · n: abates contados no passo
   respawn: { x: 14.5 * TILE, y: 33.5 * TILE },
   stats: { kills: 0, deaths: 0, time: 0 },
   hitstop: 0, shake: 0, slow: 0, zone: 'vila', dark: 0, flowT: 0, eid: 0,
@@ -44,10 +44,10 @@ function pStats() {
   let dmg = 0, def = 0, hp = 0, mp = 0, crit = 0;
   for (const k in P.equip) { const it = P.equip[k]; if (it) { dmg += it.dmg; def += it.def; hp += it.hp; mp += it.mp; crit += it.crit; } }
   return {
-    maxHp: Math.round(c.hp + a.vigor * 14 + (P.lvl - 1) * 6 + hp),
+    maxHp: Math.round(c.hp + a.vigor * 14 + (P.lvl - 1) * LEVEL_GAIN.hp + hp),
     maxMp: Math.round(c.mp + a.arcano * 8 + mp),
-    dmg: c.dmg + a.forca * 2.2 + (P.lvl - 1) + dmg + P.forgeDmg * 2,
-    spell: 16 + a.arcano * 4 + (P.lvl - 1) * 1.5,
+    dmg: c.dmg + a.forca * 2.2 + (P.lvl - 1) * LEVEL_GAIN.dmg + dmg + P.forgeDmg * 2,
+    spell: 16 + a.arcano * 4 + (P.lvl - 1) * LEVEL_GAIN.spell,
     def: c.def + def + P.forgeDef,
     crit: c.crit + a.agil * 1.5 + crit,
     spd: c.spd + a.agil * 3,
@@ -59,14 +59,15 @@ function pStats() {
 /* ---------- montagem do mundo ---------- */
 function openDoorTiles() { for (const [x, y] of World.doorTiles) World.block[tIdx(x, y)] = B_NONE; }
 function buildWorld() {
+  placeNpcs();
   genWorld();
   if (G.flags.door) openDoorTiles();
   G.enemies = []; G.shots = []; G.hazards = []; G.pickups = []; G.parts = []; G.texts = [];
   G.bossRef = null;
-  for (const [type, tx, ty] of SPAWNS) {
+  for (const [type, tx, ty, lvl] of SPAWNS) {
     const d = ENEMIES[type];
     if (d.unique && G.flags[d.unique]) continue;
-    spawnEnemy(type, (tx + 0.5) * TILE, (ty + 0.5) * TILE);
+    spawnEnemy(type, (tx + 0.5) * TILE, (ty + 0.5) * TILE, { lvl });
   }
   G.inter = [];
   const c = o => ({ x: (o.tx + 0.5) * TILE, y: (o.ty + 0.5) * TILE });
@@ -77,9 +78,9 @@ function buildWorld() {
   G.barrels = World.barrels.map((b, i) => ({ i, tx: b.tx, ty: b.ty, broken: false, ...c(b) }));
 }
 function spawnEnemy(type, x, y, opts) {
-  const d = ENEMIES[type];
+  const d = ENEMIES[type], st = enemyStats(type, opts && opts.lvl);
   const e = {
-    id: ++G.eid, type, def: d, x, y, sx: x, sy: y, hp: d.hp, maxHp: d.hp, r: d.r, cr: Math.min(d.r, 15),
+    id: ++G.eid, type, def: d, x, y, sx: x, sy: y, lvl: st.lvl, hp: st.hp, maxHp: st.hp, dmg: st.dmg, xp: st.xp, r: d.r, cr: Math.min(d.r, 15),
     state: 'idle', t: rand(0, 1.5), flash: 0, kbx: 0, kby: 0,
     aggro: false, cd: rand(0.3, 1), cd2: rand(2, 4), touchCd: 0, anim: rand(0, 6), walk: 0,
     dead: false, respawnT: 0, alpha: 1, ang: rand(0, 6.28), losT: 0, los: false, strikeT: 0,
@@ -345,15 +346,22 @@ function resetEnemies() {
 }
 
 /* ---------- dano em inimigos, morte e saque ---------- */
+// Diferença de nível: bicho acima do herói apanha menos e bate mais forte; abaixo, o contrário
+const lvlGap = e => clamp(e.lvl - P.lvl, LEVEL_GAP.min, LEVEL_GAP.max);
+const eDmg = e => e.dmg * (1 + LEVEL_GAP.take * lvlGap(e));
 function wakeEnemy(e) {
   if (e.aggro) return;
   e.aggro = true; e.state = 'chase'; e.home = false;
-  if (e.def.boss) { G.bossRef = e; Sfx.play('roar'); }
+  if (e.def.boss) {
+    G.bossRef = e; Sfx.play('roar');
+    if (e.lvl > P.lvl && G.time - (e.warnT || -99) > 20) { e.warnT = G.time; UI.toast(e.def.name.split(',')[0] + ' é nível ' + e.lvl + ' e você está no ' + P.lvl + '. Os golpes dele vão pesar mais.', 'warn'); }
+  }
 }
 function damageEnemy(e, amt, sx, sy, o) {
   if (e.dead) return;
   o = o || {};
   const crit = Math.random() * 100 < G.ps.crit;
+  amt *= 1 - LEVEL_GAP.deal * lvlGap(e);
   if (crit) amt *= 1.8;
   amt = Math.max(1, Math.round(amt * rand(0.92, 1.08)));
   e.hp -= amt; e.flash = 0.12;
@@ -377,16 +385,17 @@ function killEnemy(e) {
   ringFx(e.x, e.y, e.r * 2.2, PAL.cream);
   Sfx.play('kill');
   G.stats.kills++;
-  gainXp(e.summoned ? Math.round(d.xp / 3) : d.xp);
+  gainXp(e.summoned ? Math.round(e.xp / 3) : e.xp);
   if (!e.summoned) dropLoot(e);
-  if (G.quest.stage === 1 && d.tier === 1 && !d.boss) {
-    G.quest.kills++;
-    if (G.quest.kills >= 6) setQuest(2);
+  const q = curStep();
+  if (q.t === 'kill' && !e.summoned && q.kinds.includes(e.type)) {
+    G.quest.n++;
+    if (G.quest.n >= q.n) { UI.toast('Missão cumprida: ' + q.name + '.', 'gold'); setStep(G.quest.step + 1); }
   }
   if (d.unique === 'ogro') {
     G.flags.ogro = true; G.flags.key = true; G.bossRef = null;
     UI.toast('Você tomou a Chave do Carcereiro.', 'gold');
-    if (G.quest.stage === 3) setQuest(4);
+    if (q.t === 'boss' && q.unique === 'ogro') { giveReward(q.reward); setStep(G.quest.step + 1); }
     saveGame();
   }
   if (d.unique === 'boss') {
@@ -394,7 +403,7 @@ function killEnemy(e) {
     for (const s of G.enemies) if (s.summoned && !s.dead) { s.dead = true; puff(s.x, s.y, 8, '#6b6480'); }
     G.hazards = []; G.shots = G.shots.filter(s => !s.enemy);
     G.slow = 1.8; G.victoryT = 3; G.shake = 16;
-    setQuest(5);
+    setStep(stepIndex('volta'));
   }
 }
 function spawnPickup(kind, x, y, o) {
@@ -435,7 +444,7 @@ function stepE(e, dir, spd, dt) {
   e.walk += dt * spd * 0.085;
 }
 function touchHit(e, d, mult) {
-  if (d < e.r + P.r - 3 && e.touchCd <= 0) e.touchCd = hurtPlayer(e.def.dmg * (mult || 1), e.x, e.y) ? 0.8 : 0.12;
+  if (d < e.r + P.r - 3 && e.touchCd <= 0) e.touchCd = hurtPlayer(eDmg(e) * (mult || 1), e.x, e.y) ? 0.8 : 0.12;
 }
 function fireShot(x, y, ang, spd, dmg, kind) {
   G.shots.push({ kind, enemy: true, x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: kind === 'shard' ? 7 : 5, dmg, life: 2.4, ang });
@@ -443,16 +452,16 @@ function fireShot(x, y, ang, spd, dmg, kind) {
 function addHazard(h) { h.t = 0; G.hazards.push(h); return h; }
 function startSlam(e, ux, uy, dur) {
   e.state = 'slamWind'; e.t = dur; e.again = false; e.ang = Math.atan2(uy, ux);
-  addHazard({ x: e.x + ux * 48, y: e.y + uy * 48, r: 96, dur, dmg: e.def.dmg, owner: e, kb: 420 });
+  addHazard({ x: e.x + ux * 48, y: e.y + uy * 48, r: 96, dur, dmg: eDmg(e), owner: e, kb: 420 });
 }
 function shardRing(e, n, off) {
-  for (let i = 0; i < n; i++) fireShot(e.x, e.y, off + i * Math.PI * 2 / n, 250, 16, 'shard');
+  for (let i = 0; i < n; i++) fireShot(e.x, e.y, off + i * Math.PI * 2 / n, 250, eDmg(e) * 0.57, 'shard');
   Sfx.play('shard');
 }
 function summon(e, n) {
   for (let i = 0; i < n; i++) {
     const s = freeSpotNear(e.x, e.y, 95, 13) || { x: e.x, y: e.y };
-    const m = spawnEnemy('esqueleto', s.x, s.y, { summoned: true });
+    const m = spawnEnemy('esqueleto', s.x, s.y, { summoned: true, lvl: SUMMON_LVL });
     m.aggro = true; m.state = 'chase';
     puff(s.x, s.y, 10, '#7b5cc4');
   }
@@ -480,7 +489,7 @@ const AI = {
       case 'lunge':
         e.t -= dt; e.walk += dt * 22;
         if (moveBody(e, Math.cos(e.ang) * 520 * dt, Math.sin(e.ang) * 520 * dt)) e.t = Math.min(e.t, 0.04);
-        if (!e.hitDone && d < e.r + P.r + 2 && hurtPlayer(e.def.dmg, e.x, e.y)) e.hitDone = true;
+        if (!e.hitDone && d < e.r + P.r + 2 && hurtPlayer(eDmg(e), e.x, e.y)) e.hitDone = true;
         if (e.t <= 0) { e.state = 'recover'; e.t = 0.65; }
         break;
       case 'recover': e.t -= dt; if (e.t <= 0) e.state = 'chase'; break;
@@ -508,7 +517,7 @@ const AI = {
         e.t -= dt;
         if (e.t <= 0) {
           e.strikeT = 0.18; Sfx.play('enemySwing');
-          if (d < def.reach + P.r && Math.abs(angDiff(e.ang, Math.atan2(uy, ux))) < 1.05) hurtPlayer(def.dmg, e.x, e.y);
+          if (d < def.reach + P.r && Math.abs(angDiff(e.ang, Math.atan2(uy, ux))) < 1.05) hurtPlayer(eDmg(e), e.x, e.y);
           e.state = 'recover'; e.t = 0.55;
         }
         break;
@@ -525,7 +534,7 @@ const AI = {
         e.t -= dt;
         if (e.t > 0.18) e.ang = Math.atan2(uy, ux);
         if (e.t <= 0) {
-          fireShot(e.x + Math.cos(e.ang) * 14, e.y + Math.sin(e.ang) * 14, e.ang, 400, e.def.dmg, 'arrow');
+          fireShot(e.x + Math.cos(e.ang) * 14, e.y + Math.sin(e.ang) * 14, e.ang, 400, eDmg(e), 'arrow');
           Sfx.play('arrow'); e.strikeT = 0.15; e.state = 'recover'; e.t = 0.45; e.cd = rand(1.5, 2.3);
         }
         break;
@@ -543,7 +552,7 @@ const AI = {
       if (e.t <= 0) {
         const s = freeSpotNear(P.x, P.y, 70, e.cr); if (s) { e.x = s.x; e.y = s.y; }
         e.state = 'appear'; e.t = 0.6;
-        addHazard({ x: e.x, y: e.y, r: 58, dur: 0.6, dmg: e.def.dmg, owner: e });
+        addHazard({ x: e.x, y: e.y, r: 58, dur: 0.6, dmg: eDmg(e), owner: e });
       }
       return;
     }
@@ -573,7 +582,7 @@ const AI = {
           e.state = 'recover'; e.t = 1.3; e.cd2 = rand(4, 6.5); e.dizzy = 1.3;
           G.shake = Math.max(G.shake, 10); Sfx.play('slam'); burst(e.x, e.y, 12, '#8f9bb3', 220, 30);
         } else {
-          if (!e.hitDone && d < e.r + P.r && hurtPlayer(def.dmg * 1.15, e.x, e.y, 480)) e.hitDone = true;
+          if (!e.hitDone && d < e.r + P.r && hurtPlayer(eDmg(e) * 1.15, e.x, e.y, 480)) e.hitDone = true;
           if (e.t <= 0) { e.state = 'recover'; e.t = 0.7; e.cd2 = rand(4, 6.5); }
         }
         break;
@@ -599,7 +608,7 @@ const AI = {
         e.t -= dt;
         if (e.t <= 0) {
           e.strikeT = 0.22; Sfx.play('enemySwing');
-          if (d < 118 + P.r && Math.abs(angDiff(e.ang, Math.atan2(uy, ux))) < 1.9) hurtPlayer(def.dmg, e.x, e.y, 400);
+          if (d < 118 + P.r && Math.abs(angDiff(e.ang, Math.atan2(uy, ux))) < 1.9) hurtPlayer(eDmg(e), e.x, e.y, 400);
           e.state = 'recover'; e.t = 0.6;
         }
         break;
@@ -612,7 +621,7 @@ const AI = {
         if (e.t <= 0) {
           const s = freeSpotNear(P.x, P.y, 92, e.cr); if (s) { e.x = s.x; e.y = s.y; }
           e.state = 'blinkIn'; e.t = 0.62;
-          addHazard({ x: e.x, y: e.y, r: 92, dur: 0.62, dmg: def.dmg * 0.9, owner: e, kb: 380 });
+          addHazard({ x: e.x, y: e.y, r: 92, dur: 0.62, dmg: eDmg(e) * 0.9, owner: e, kb: 380 });
         }
         break;
       case 'blinkIn': e.t -= dt; e.alpha = clamp(1 - e.t / 0.62, 0.2, 1); if (e.t <= 0) { e.alpha = 1; e.strikeT = 0.2; e.state = 'recover'; e.t = 0.55; } break;
@@ -621,7 +630,7 @@ const AI = {
         if (e.t <= 0) {
           for (let i = 0; i < 5; i++) {
             const a = rand(0, Math.PI * 2), r = i === 0 ? 0 : rand(60, 170);
-            addHazard({ x: P.x + Math.cos(a) * r, y: P.y + Math.sin(a) * r, r: 60, dur: 0.9 + i * 0.13, dmg: 22, kb: 300, ash: true });
+            addHazard({ x: P.x + Math.cos(a) * r, y: P.y + Math.sin(a) * r, r: 60, dur: 0.9 + i * 0.13, dmg: eDmg(e) * 0.79, kb: 300, ash: true });
           }
           e.state = 'recover'; e.t = 0.8;
         }
@@ -794,24 +803,80 @@ function interact() {
   else if (it.kind === 'way') useWaystone(it);
   else tryDoor(it);
 }
-function setQuest(stage) {
-  if (stage === 3 && G.flags.key) stage = 4;
-  G.quest.stage = stage;
+/* ---------- trilha de missões ---------- */
+const curStep = () => QUESTS[G.quest.step] || QUESTS[QUESTS.length - 1];
+const stepIndex = id => QUESTS.findIndex(q => q.id === id);
+function questText() { const q = curStep(); return q.text.replace('{n}', Math.min(q.n || 0, G.quest.n)); }
+// Nome e nível recomendado da missão em curso, para o painel
+function questHead() { const q = curStep(); return { name: q.name || 'Missão', lvl: q.lvl || 0 }; }
+// Ladrilho para onde o ponto do mapa aponta
+function questTarget() {
+  const q = curStep();
+  if (q.t === 'talk') { const n = NPCS.find(n => n.id === q.npc); return [n.tx, n.ty]; }
+  return q.at || null;
+}
+// Passos que o jogador já resolveu por conta própria (chefe morto, porta aberta) são pulados
+const stepDone = q => (q.t === 'boss' && G.flags[q.unique]) || (q.t === 'door' && G.flags.door);
+function setStep(i, quiet) {
+  i = clamp(i, 0, QUESTS.length - 1);
+  while (i < QUESTS.length - 1 && stepDone(QUESTS[i])) i++;
+  G.quest.step = i; G.quest.n = 0;
+  placeNpcs(!quiet);
+  if (quiet) return;
+  const q = QUESTS[i];
   UI.toast('Missão: ' + questText(), 'gold');
+  if (q.lvl && P.lvl < q.lvl) UI.toast('Nível recomendado: ' + q.lvl + '. Você está no ' + P.lvl + '.', 'warn');
   Sfx.play('quest');
   saveGame();
 }
-function questText() { return QUEST_TEXT[G.quest.stage].replace('{n}', Math.min(6, G.quest.kills)); }
+// Personagens que mudam de lugar ao longo da trilha (o espectro)
+function placeNpcs(fx) {
+  for (const n of NPCS) {
+    if (!n.spots) continue;
+    let s = n.spots[0];
+    for (const sp of n.spots) if (G.quest.step >= sp[0]) s = sp;
+    if (n.tx === s[1] && n.ty === s[2]) continue;
+    if (fx) puff((n.tx + 0.5) * TILE, (n.ty + 0.5) * TILE, 10, '#9fd8f0', 18);
+    n.tx = s[1]; n.ty = s[2];
+    const x = (n.tx + 0.5) * TILE, y = (n.ty + 0.5) * TILE, it = G.inter.find(o => o.kind === 'npc' && o.id === n.id);
+    if (it) { it.x = x; it.y = y; }
+    if (fx) { puff(x, y, 10, '#9fd8f0', 18); sparkle(x, y, 10, '#bfe9f5', 24); }
+  }
+}
+function giveReward(r) {
+  if (!r) return;
+  const got = [];
+  if (r.xp) got.push('+' + r.xp + ' XP');
+  if (r.gold) { P.gold += r.gold; got.push(r.gold + ' de ouro'); }
+  if (r.potions) {
+    const n = Math.min(r.potions, POTION_MAX - P.potions), extra = (r.potions - n) * 10;
+    P.potions += n; P.gold += extra;   // poção que não cabe vira ouro
+    if (n > 0) got.push(n + (n > 1 ? ' poções' : ' poção'));
+    if (extra > 0) got.push(extra + ' de ouro pelas poções que não couberam');
+  }
+  if (r.item) {
+    const it = makeItem(r.item[1], r.item[2], r.item[0]);
+    if (P.bag.length < BAG_SIZE) P.bag.push(it); else spawnPickup('item', P.x, P.y, { item: it });
+    got.push(it.name + ' (' + RARITY[it.rar].name + ')');
+  }
+  if (got.length) { UI.toast('Recompensa: ' + got.join(' · '), 'gold'); Sfx.play('coin'); }
+  if (r.xp) gainXp(r.xp);
+}
+// Fala de quem não é o alvo do passo atual: cobrança da missão em curso, aviso de "ainda não" ou uma dica com o próximo passo
+function npcIdle(id) {
+  const q = curStep(), L = NPC_LINES[id] || {}, step = G.quest.step;
+  if (q.giver === id && q.wait) return [q.wait];
+  if (q.t === 'end') return L.end || L.after;
+  const first = QUESTS.findIndex(s => s.npc === id || s.giver === id);
+  if (step < first && L.early) return L.early;
+  const lines = L.after || ['…'];
+  return [lines.length > 1 ? lines[G.tomeIdx++ % lines.length] : lines[0], 'Seu próximo passo: ' + questText()];
+}
 function talkTo(id) {
-  if (id === 'ysolde') {
-    const d = DIALOGS.ysolde[G.quest.stage];
-    UI.dialog('Anciã Ysolde', d.lines, () => {
-      if (d.reward) { P.gold += d.reward.gold; P.potions = Math.min(POTION_MAX, P.potions + d.reward.potions); UI.toast('Recompensa: ' + d.reward.gold + ' de ouro e ' + d.reward.potions + ' poções.', 'gold'); Sfx.play('coin'); }
-      if (d.next != null) setQuest(d.next);
-    });
-  } else if (id === 'tome') {
-    UI.dialog('Guarda Tomé', [DIALOGS.tome[G.tomeIdx++ % DIALOGS.tome.length]]);
-  } else UI.openShop();
+  if (id === 'bento') { UI.openShop(); return; }
+  const n = NPCS.find(n => n.id === id), q = curStep();
+  if (q.t === 'talk' && q.npc === id) UI.dialog(n.name, q.say, () => { giveReward(q.reward); setStep(G.quest.step + 1); });
+  else UI.dialog(n.name, npcIdle(id));
 }
 function openChest(it) {
   it.open = true; it.openT = G.time; G.chests[it.id] = 1;
@@ -842,7 +907,7 @@ function tryDoor(it) {
   G.flags.door = true; it.open = true; openDoorTiles();
   UI.toast('A Chave do Carcereiro gira na fechadura.', 'gold');
   puff(it.x, it.y, 12, '#8a6a52'); G.shake = 6; Sfx.play('chest');
-  saveGame();
+  if (curStep().t === 'door') setStep(G.quest.step + 1); else saveGame();
 }
 
 /* ---------- loja, equipamento e atributos ---------- */
@@ -893,21 +958,32 @@ function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY))
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
 function resetState() {
   G.flags = { key: false, door: false, ogro: false, boss: false };
-  G.quest = { stage: 0, kills: 0 }; G.chests = {}; G.ways = {};
+  G.quest = { step: 0, n: 0 }; G.chests = {}; G.ways = {};
   G.respawn = { x: 14.5 * TILE, y: 33.5 * TILE };
   G.stats = { kills: 0, deaths: 0, time: 0 };
   G.tomeIdx = 0; G.hitstop = 0; G.shake = 0; G.slow = 0; G.deathT = 0; G.victoryT = 0; G.near = null;
 }
+// Jogo salvo na versão de 6 etapas entra na trilha nova pelo trecho equivalente
+function migrateQuest(s) {
+  const q = s.quest || {}, f = s.flags || {};
+  if (q.step != null) return { step: clamp(q.step | 0, 0, QUESTS.length - 1), n: q.n | 0 };
+  const id = f.boss ? 'volta' : f.door ? 'aldric' : (f.key || f.ogro) ? 'porta' : q.stage >= 3 ? 'celia' : q.stage >= 1 ? 'tome' : 'inicio';
+  return { step: stepIndex(id), n: 0 };
+}
 // exact = true mantém a posição salva (recarga da página); senão o herói acorda no último marco
 function applySave(s, exact) {
   resetState();
-  Object.assign(G.flags, s.flags); Object.assign(G.quest, s.quest);
+  Object.assign(G.flags, s.flags);
+  const q0 = migrateQuest(s);
+  setStep(q0.step, true); if (G.quest.step === q0.step) G.quest.n = q0.n;
   G.chests = s.chests || {}; G.ways = s.ways || {}; G.respawn = s.respawn || G.respawn;
   Object.assign(G.stats, s.stats); G.tomeIdx = s.tomeIdx || 0;
   buildWorld();
   const p = s.p;
   newPlayer(p.cls);
   Object.assign(P, { lvl: p.lvl, xp: p.xp, pts: p.pts, attr: Object.assign({ forca: 0, vigor: 0, arcano: 0, agil: 0 }, p.attr), gold: p.gold, potions: p.potions, equip: p.equip, bag: p.bag || [], forgeDmg: p.forgeDmg || 0, forgeDef: p.forgeDef || 0 });
+  for (const k in P.equip) setItemStats(P.equip[k]);   // itens de versões antigas entram nas faixas atuais de raridade
+  P.bag.forEach(setItemStats);
   G.ps = pStats();
   if (exact && !circleSolid(p.x, p.y, P.cr)) { P.x = p.x; P.y = p.y; P.hp = clamp(p.hp, 1, G.ps.maxHp); P.mp = clamp(p.mp, 0, G.ps.maxMp); }
   else { P.x = G.respawn.x; P.y = G.respawn.y; P.hp = G.ps.maxHp; P.mp = G.ps.maxMp; }

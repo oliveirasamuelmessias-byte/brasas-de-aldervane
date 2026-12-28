@@ -1,6 +1,6 @@
 /* Brasas de Aldervane: guarda os arquivos do jogo para ele abrir sem internet.
    Com internet, sempre busca a versão mais nova; sem internet, usa a cópia guardada. */
-const CACHE = 'aldervane-v2';
+const CACHE = 'aldervane-v3';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/data.js', 'js/world.js', 'js/audio.js', 'js/game.js', 'js/ui.js', 'js/render3d.js',
