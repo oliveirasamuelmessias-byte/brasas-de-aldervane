@@ -186,6 +186,7 @@ function bindInput() {
   $('btn-char').addEventListener('click', () => UI.openChar());
   $('btn-pause').addEventListener('click', () => UI.openPause());
   $('btn-sound').addEventListener('click', () => UI.toggleSound());
+  $('btn-music').addEventListener('click', () => { Sfx.resume(); UI.toggleMusic(); Sfx.play('ui'); });
   $('dialog').addEventListener('click', () => UI.dialogNext());
   $('btn-new').addEventListener('click', () => { Sfx.resume(); Sfx.play('ui'); UI.showClasses(); });
   $('btn-back').addEventListener('click', () => { Sfx.play('ui'); $('class-select').hidden = true; $('title-main').hidden = false; });
@@ -240,7 +241,14 @@ const UI = {
     const l = $('levelup'); l.firstElementChild.textContent = 'Nível ' + lvl;
     l.lastElementChild.textContent = '+2 pontos de atributo · abra a Ficha'; l.classList.remove('on'); void l.offsetWidth; l.classList.add('on');
   },
-  toggleSound() { Sfx.muted = !Sfx.muted; const b = $('btn-sound'); b.setAttribute('aria-pressed', String(!Sfx.muted)); b.textContent = Sfx.muted ? 'Mudo' : 'Som'; if (this.panel && this.panel.kind === 'pause') this.renderPanel(); },
+  toggleSound() { Sfx.muted = !Sfx.muted; Music.save(); this.syncSound(); },
+  toggleMusic() { Music.on = !Music.on; Music.save(); this.syncSound(); },
+  // botões de som e de música espelham o que está ligado
+  syncSound() {
+    const b = $('btn-sound'); b.setAttribute('aria-pressed', String(!Sfx.muted)); b.textContent = Sfx.muted ? 'Mudo' : 'Som';
+    const m = $('btn-music'); m.setAttribute('aria-pressed', String(Music.on)); m.textContent = 'Música: ' + (Music.on ? 'ligada' : 'desligada');
+    if (this.panel && this.panel.kind === 'pause') this.renderPanel();
+  },
 
   // barras, contadores e recargas: só toca no DOM quando o valor muda
   hud() {
@@ -323,6 +331,7 @@ const UI = {
       case 'potion': this.shopMsg = buyPotion(); break;
       case 'forge': this.shopMsg = buyForge(b); break;
       case 'sound': this.toggleSound(); return;
+      case 'music': this.toggleMusic(); return;
       case 'full': Full.toggle(); return;
       case 'respawn': $('panel').hidden = true; this.panel = null; respawnPlayer(); return;
       case 'title': saveGame(); this.closePanel(); this.showTitle(); return;
@@ -369,7 +378,7 @@ const UI = {
   html_pause() {
     const c = CLASSES[P.cls];
     return '<header><h2>Pausa</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header>' +
-      '<div class="stack"><button class="btn" data-do="close">Voltar ao jogo</button><button class="btn alt" data-do="sound">Som: ' + (Sfx.muted ? 'desligado' : 'ligado') + '</button>' + (Full.ok() ? '<button class="btn alt" data-do="full">' + Full.label() + '</button>' : '') + '<button class="btn alt" data-do="title">Salvar e ir ao título</button></div>' +
+      '<div class="stack"><button class="btn" data-do="close">Voltar ao jogo</button><button class="btn alt" data-do="sound">Som: ' + (Sfx.muted ? 'desligado' : 'ligado') + '</button><button class="btn alt" data-do="music">Música: ' + (Music.on ? 'ligada' : 'desligada') + '</button>' + (Full.ok() ? '<button class="btn alt" data-do="full">' + Full.label() + '</button>' : '') + '<button class="btn alt" data-do="title">Salvar e ir ao título</button></div>' +
       '<h4>Controles</h4><dl class="controls"><dt>Mover</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas</dd><dt>Atacar</dt><dd>clique, <kbd>J</kbd> ou <kbd>Espaço</kbd></dd><dt>Rolar</dt><dd><kbd>Shift</kbd>, <kbd>K</kbd> ou botão direito</dd>' +
       '<dt>Técnicas</dt><dd><kbd>Q</kbd> ' + SKILLS[c.s1].name + ' · <kbd>E</kbd> ' + SKILLS[c.s2].name + '</dd><dt>Poção</dt><dd><kbd>R</kbd></dd><dt>Interagir</dt><dd><kbd>F</kbd></dd><dt>Ficha</dt><dd><kbd>C</kbd></dd><dt>Som</dt><dd><kbd>M</kbd></dd></dl>' +
       '<p class="hint">O nível sobre a cabeça das criaturas mostra a força delas: acima do seu, batem mais forte e aguentam mais. Cada missão indica o nível recomendado.</p>' +
@@ -416,6 +425,7 @@ const UI = {
 /* ---------- início e laço principal (chamado pelo render3d.js quando os modelos carregam) ---------- */
 function boot() {
   bindInput();
+  Music.load(); UI.syncSound(); Music.start();
   const start = data => {
     if (data && data.save && data.save.p) { try { applySave(data.save, true); UI.enterGame(); } catch (e) { UI.showTitle(); } }
     else UI.showTitle();

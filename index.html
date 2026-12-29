@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Brasas de Aldervane</title>
-<meta name="claude:search" content="Brasas de Aldervane é um RPG de ação em tempo real em 3D para navegador, de fantasia medieval, visto de cima. O jogador escolhe entre Cavaleiro, Mago e Arqueiro, luta contra gosmas, lobos, goblins, cavaleiros caídos e chefes, sobe de nível, distribui atributos, equipa itens Comuns, Raros e Épicos e cumpre sete missões, uma por nível, dadas por personagens no caminho da vila até a cripta. Visual low-poly colorido com heróis de rosto escuro e olhos brilhantes, em azul-marinho, dourado e verde-água. Também chamado de action RPG, hack and slash ou jogo de aventura top-down.">
+<meta name="claude:search" content="Brasas de Aldervane é um RPG de ação em tempo real em 3D para navegador, de fantasia medieval, visto de cima. O jogador escolhe entre Cavaleiro, Mago e Arqueiro, luta contra gosmas, lobos, goblins, cavaleiros caídos e chefes, sobe de nível, distribui atributos, equipa itens Comuns, Raros e Épicos e cumpre sete missões, uma por nível, dadas por personagens no caminho da vila até a cripta. Tem trilha sonora medieval própria, com harpa, alaúde, flauta e tambores, um tema para cada região e para os chefes. Visual low-poly colorido com heróis de rosto escuro e olhos brilhantes, em azul-marinho, dourado e verde-água. Também chamado de action RPG, hack and slash ou jogo de aventura top-down.">
 <meta name="description" content="RPG de ação em 3D para jogar no navegador. Escolha entre Cavaleiro, Mago e Arqueiro, limpe o bosque e desça à cripta de Aldervane.">
 <meta name="theme-color" content="#141128">
 <meta property="og:type" content="website">
@@ -86,6 +86,7 @@
     <div class="title-extra">
       <button class="btn alt sm" id="btn-install" hidden>Instalar jogo</button>
       <button class="btn alt sm" id="btn-full" hidden>Tela cheia</button>
+      <button class="btn alt sm" id="btn-music">Música: ligada</button>
     </div>
     <p class="install-hint" id="install-hint" hidden>No iPhone ou iPad: abra o jogo no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.</p>
     <dl class="controls desk">
@@ -97,7 +98,7 @@
       <dt>Interagir</dt><dd><kbd>F</kbd></dd>
     </dl>
     <p class="controls touchonly">No celular: alavanca do lado esquerdo, ações do lado direito. Deitar o aparelho dá mais campo de visão.</p>
-    <p class="credit">Versão 0.3 · feito com three.js</p>
+    <p class="credit">Versão 0.4 · feito com three.js</p>
   </div>
   <div id="class-select" hidden>
     <h2>Escolha seu herói</h2>
@@ -120,6 +121,7 @@
 <script src="js/data.js"></script>
 <script src="js/world.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/music.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
 <script src="assets/models.js"></script>

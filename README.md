@@ -1,6 +1,6 @@
 # Brasas de Aldervane
 
-RPG de ação em 3D para jogar no navegador, de fantasia medieval e visto de cima. Versão 0.3, um protótipo curto.
+RPG de ação em 3D para jogar no navegador, de fantasia medieval e visto de cima. Versão 0.4, um protótipo curto.
 
 **Jogar agora:** https://oliveirasamuelmessias-byte.github.io/brasas-de-aldervane/
 
@@ -14,6 +14,21 @@ O Barão Morvath recusou o próprio túmulo, e a sombra dele apodrece o bosque d
 - **Nível sobre a cabeça.** Todo inimigo mostra o nível (`Nv`). Acima do seu nível ele aguenta mais e bate mais forte; abaixo, cai depressa. Enfrentar um chefe antes da hora é possível, mas pesa.
 - **Gente no caminho.** Ysolde e o Guarda Tomé na vila, Mira na bifurcação do bosque, Ravi na ponte, a Irmã Célia no portão das ruínas e o espectro de Sir Aldric na cripta dão as missões, as recompensas e a direção do próximo passo. O ponto que pisca no mapa mostra para onde ir.
 - **Raridade manda.** Épico é sempre melhor que Raro, e Raro é sempre melhor que Comum, em armas, escudos e amuletos. O número de **Poder** resume a força de cada item, e as setas ▲ ▼ comparam com o que está equipado.
+
+## Trilha sonora
+
+A música é tocada por síntese na hora, sem arquivos de áudio: harpa e alaúde dedilhados, flauta doce, viela, charamela, bordão, coro, sino e tambor. São composições próprias em modos medievais, uma para cada lugar:
+
+| Onde | Tema | Modo |
+|---|---|---|
+| Tela de título e vitória | Brasas de Aldervane | ré dórico |
+| Vila | Feira de Aldervane | sol mixolídio |
+| Bosque | Bosque Sussurrante | lá dórico |
+| Ruínas | Pedras da Fortaleza | mi frígio |
+| Cripta | Sob as Ruínas | ré frígio |
+| Chefes | Fúria do Carcereiro e O Barão Sem Túmulo | ré e dó menor |
+
+No bosque, nas ruínas e na cripta, os tambores de guerra entram quando há inimigos atacando. A música tem botão próprio na tela de título e no menu de pausa, separado dos efeitos, e a escolha fica guardada. As partituras ficam em `js/music.js`, em texto simples.
 
 ## Controles
 
