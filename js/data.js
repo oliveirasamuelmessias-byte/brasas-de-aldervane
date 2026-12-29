@@ -237,11 +237,11 @@ function setItemStats(it) {
 // Um número só para comparar itens do mesmo tipo
 const itemPower = it => it ? Math.round(it.dmg + it.crit * 0.6 + it.def * 1.6 + it.hp * 0.22 + it.mp * 0.2) : 0;
 let _itemSeq = 0;
-function makeItem(tier, minRar, slot) {
+function makeItem(tier, minRar, slot, maxRar) {
   slot = slot || pick(['arma', 'armadura', 'amuleto']);
   tier = clamp(tier | 0, 1, 3);
   const [rare, epic] = RARITY_ODDS[tier - 1], roll = Math.random();
-  const rar = Math.max(roll < epic ? 2 : roll < epic + rare ? 1 : 0, minRar || 0);
+  const rar = Math.min(Math.max(roll < epic ? 2 : roll < epic + rare ? 1 : 0, minRar || 0), maxRar == null ? 2 : maxRar);
   const it = { id: 'i' + Date.now().toString(36) + (_itemSeq++).toString(36), slot, tier, rar, q: Math.random(), name: '', model: '', dmg: 0, def: 0, hp: 0, mp: 0, crit: 0, value: 0 };
   if (slot === 'arma') [it.name, it.model] = pick(ITEM_NAMES.arma[tier - 1]);
   else if (slot === 'armadura') { it.name = pick(ITEM_NAMES.armadura[tier - 1]); it.model = 'Escudo'; }
@@ -264,9 +264,24 @@ const START_GEAR = {
 };
 
 /* ---------- progressão ----------
-   XP para passar de cada nível. A trilha de missões foi medida para o herói chegar
-   a cada missão no nível dela: nível 2 ao entregar a primeira, nível 7 antes do Barão. */
-const XP_TABLE = [55, 80, 150, 240, 320, 430, 600, 800, 1050];
+   Todos os números do ritmo de evolução ficam aqui, para ajustar jogando.
+
+   XP_TABLE: XP para passar de cada nível (do 1 para o 2, do 2 para o 3...). Depois do fim da tabela, +30% por nível.
+   Com estes valores, quem só cumpre as missões chega um ou dois níveis abaixo delas e enfrenta o Barão
+   (nível 7) no nível 5; quem limpa as regiões pelo caminho chega junto ou um nível abaixo, e no nível 6
+   ao Barão. Para alcançar o nível do último chefe é preciso lutar além da trilha. */
+const XP_TABLE = [90, 170, 300, 470, 680, 950, 1300, 1750, 2300];
+/* XP conforme a diferença de nível entre inimigo e herói: caçar o que já ficou fraco rende pouco,
+   enfrentar o que está acima rende um pouco mais.
+   below: fração do XP quando o inimigo está 0, 1, 2, 3, 4 ou mais níveis abaixo do herói.
+   above: bônus por nível que o inimigo tem acima do herói (até maxAbove níveis). */
+const XP_GAP = { below: [1, 0.7, 0.45, 0.25, 0.1], above: 0.1, maxAbove: 3 };
+function xpGain(base, enemyLvl, heroLvl) {
+  const g = enemyLvl - heroLvl;
+  const k = g >= 0 ? 1 + XP_GAP.above * Math.min(g, XP_GAP.maxAbove) : XP_GAP.below[Math.min(-g, XP_GAP.below.length - 1)];
+  return Math.max(1, Math.round(base * k));
+}
+const RESPAWN_TIME = 90;   // segundos até um inimigo comum voltar, com o herói longe
 const xpForLevel = lvl => lvl <= XP_TABLE.length ? XP_TABLE[lvl - 1] : Math.round(XP_TABLE[XP_TABLE.length - 1] * Math.pow(1.3, lvl - XP_TABLE.length));
 const LEVEL_GAIN = { hp: 8, dmg: 1.3, spell: 2 };   // o que o herói ganha por nível, fora os pontos de atributo
 const ATTRS = [
@@ -284,7 +299,7 @@ const POTION_PRICE = 25, POTION_MAX = 9;
       'boss' (derrotar o chefe "unique") · 'door' (abrir a cripta) · 'end'
    name/lvl: nome da missão e nível recomendado · at: ladrilho que o mapa aponta
    giver: quem deu a missão (fala "wait" enquanto ela não termina)
-   say: falas do passo de conversa · reward: xp, gold, potions, item [tipo, tier, raridade mínima] */
+   say: falas do passo de conversa · reward: xp, gold, potions, item [tipo, tier, raridade mínima, raridade máxima] */
 const QUESTS = [
   { id: 'inicio', t: 'talk', npc: 'ysolde', text: 'Fale com a Anciã Ysolde, na vila.',
     say: ['Então é você quem viu as brasas no céu. Aldervane já foi uma fortaleza orgulhosa; hoje o Barão Morvath recusa o próprio túmulo, e a sombra dele apodrece o bosque.',
@@ -298,7 +313,7 @@ const QUESTS = [
     text: 'Elimine gosmas na clareira ao norte da estrada ({n}/4).',
     wait: 'Ainda ouço as gosmas daqui. São quatro, na clareira ao norte da estrada.' },
   { t: 'talk', npc: 'tome', name: 'Gosmas na estrada', text: 'Volte ao Guarda Tomé, no portão da vila.',
-    reward: { xp: 20, gold: 20, potions: 1 },
+    reward: { xp: 30, gold: 20, potions: 1 },
     say: ['Quatro a menos. Tome, é o soldo de um dia.',
       'Agora siga a estrada para o leste até a bifurcação. A lenhadora Mira perdeu o sossego para uma matilha, e lobo morde bem mais forte que gosma.'] },
 
@@ -309,7 +324,7 @@ const QUESTS = [
     text: 'Elimine lobos na lagoa, ao sul da bifurcação ({n}/3).',
     wait: 'Os lobos continuam na lagoa, ao sul daqui. Três deles, e eu volto ao trabalho.' },
   { t: 'talk', npc: 'mira', name: 'Lobos da lagoa', text: 'Volte a Mira, na bifurcação.',
-    reward: { xp: 30, gold: 30, item: ['arma', 1, 1] },
+    reward: { xp: 45, gold: 30, item: ['arma', 2, 0, 0] },
     say: ['Três lobos! Eu já estava afiando o machado para ir eu mesma.',
       'Fique com isto, achei numa carroça tombada. E atravesse a ponte: do outro lado, o batedor Ravi vigia o marco de pedra. Ele anda contando goblins.'] },
 
@@ -320,7 +335,7 @@ const QUESTS = [
     text: 'Elimine goblins no acampamento, ao sul da estrada ({n}/5).',
     wait: 'O acampamento fica ao sul, saindo da estrada. Cinco goblins, e a estrada volta a ser estrada.' },
   { t: 'talk', npc: 'ravi', name: 'Acampamento goblin', text: 'Volte a Ravi, junto à ponte.',
-    reward: { xp: 50, gold: 45, potions: 2 },
+    reward: { xp: 75, gold: 45, potions: 2 },
     say: ['Cinco goblins. Contei daqui, pela gritaria.',
       'A estrada segue para o leste até as ruínas da fortaleza. A Irmã Célia reza no portão e conhece os mortos dali pelo nome. Leve estas poções: você vai precisar.'] },
 
@@ -331,13 +346,13 @@ const QUESTS = [
     text: 'Derrote Cavaleiros Caídos nos salões das ruínas ({n}/5).',
     wait: 'Os Caídos vagam pelos três salões além deste portão. Cinco deles, e as ruínas respiram.' },
   { t: 'talk', npc: 'celia', name: 'Os Caídos', text: 'Volte à Irmã Célia, no portão das ruínas.',
-    reward: { xp: 60, gold: 60, item: ['armadura', 2, 1] },
+    reward: { xp: 90, gold: 60, item: ['armadura', 2, 1, 1] },
     say: ['Cinco almas em paz. Tome este escudo: foi de um deles, e serve melhor a quem está vivo.',
       'Agora o pior daqui: Grumak, o carcereiro. É um ogro, ronda o pátio norte e leva no cinto a chave da cripta.',
       'Quando ele erguer o machado, saia de baixo. Quando ele correr, deixe passar: ele fica tonto se bater na parede.'] },
   { t: 'boss', name: 'O Carcereiro', lvl: 5, unique: 'ogro', at: [75, 17], giver: 'celia',
     text: 'Derrote Grumak no pátio norte das ruínas e tome a chave.',
-    reward: { xp: 100 },
+    reward: { xp: 150 },
     wait: 'Grumak ronda o pátio norte, além do muro. Se o seu nível for menor que o dele, cada golpe pesa mais: treine antes, se precisar.' },
   { id: 'porta', t: 'door', name: 'A porta da cripta', at: [73, 40], giver: 'celia',
     text: 'Abra a porta da cripta, ao sul do salão central das ruínas.',
@@ -351,8 +366,8 @@ const QUESTS = [
     text: 'Liberte as Aparições no salão leste da cripta ({n}/3).',
     wait: 'Três Aparições, no salão leste. Depois nos falamos, no limiar.' },
   { t: 'talk', npc: 'aldric', name: 'Almas presas', text: 'Fale com Sir Aldric, no limiar do Barão.',
-    reward: { xp: 100, potions: 3, item: [null, 3, 2] },
-    say: ['Sinto o peso delas ir embora. Leve isto: é o melhor que restou do arsenal.',
+    reward: { xp: 150, potions: 3, item: [null, 3, 1, 1] },
+    say: ['Sinto o peso delas ir embora. Leve isto: é do que restou do arsenal.',
       'Além deste limiar está Morvath. Ele varre com a lâmina, ergue os caídos e, quando a raiva vier, faz chover cinzas.',
       'Não lute cansado. Descanse no marco de pedra antes de entrar.'] },
   { t: 'boss', name: 'O Barão Sem Túmulo', lvl: 7, unique: 'boss', at: [91, 63], giver: 'aldric',
@@ -378,7 +393,8 @@ const NPC_LINES = {
       'Cuidado além da paliçada. Se uma fera armar o bote, role para o lado. Ninguém bloqueia um lobo com a cara.',
       'Os marcos de pedra curam suas feridas e guardam seu progresso. Toque em cada um que encontrar.',
       'Ataque três vezes seguidas: o terceiro golpe sai mais forte. E quebre os barris: sempre sobra uma moeda esquecida.',
-      'Equipamento Raro vale mais que Comum, e Épico vale mais que os dois. Na dúvida, olhe o número de Poder na Ficha.'
+      'Equipamento Raro vale mais que Comum, e Épico vale mais que os dois. Na dúvida, olhe o número de Poder na Ficha.',
+      'Bicho fraco demais para você quase não ensina nada. Quer subir de nível? Procure os que têm o seu nível ou mais, e não deixe missão para trás.'
     ]
   },
   mira: {

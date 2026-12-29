@@ -1,6 +1,6 @@
 # Brasas de Aldervane
 
-RPG de ação em 3D para jogar no navegador, de fantasia medieval e visto de cima. Versão 0.4, um protótipo curto.
+RPG de ação em 3D para jogar no navegador, de fantasia medieval e visto de cima. Versão 0.5, um protótipo curto.
 
 **Jogar agora:** https://oliveirasamuelmessias-byte.github.io/brasas-de-aldervane/
 
@@ -10,7 +10,8 @@ O Barão Morvath recusou o próprio túmulo, e a sombra dele apodrece o bosque d
 
 ## Níveis, missões e itens
 
-- **Um degrau por vez.** São sete missões, uma para cada nível de 1 a 7. Cada região tem inimigos do nível da missão dela, e o herói chega a cada missão no nível certo se cumprir a anterior.
+- **Um degrau por vez.** São sete missões, uma para cada nível de 1 a 7, e cada região tem inimigos do nível da missão dela. A evolução é lenta de propósito: quem só corre atrás das missões chega um ou dois níveis abaixo delas, e quem limpa as regiões pelo caminho chega junto ou um nível abaixo. Para alcançar o nível do último chefe é preciso lutar além da trilha.
+- **XP pela diferença de nível.** Cada abate mostra o XP ganho. Inimigo abaixo do seu nível rende cada vez menos (70%, 45%, 25%, 10%); inimigo acima rende 10% a mais por nível. Os números do ritmo ficam juntos em `js/data.js`, na parte "progressão".
 - **Nível sobre a cabeça.** Todo inimigo mostra o nível (`Nv`). Acima do seu nível ele aguenta mais e bate mais forte; abaixo, cai depressa. Enfrentar um chefe antes da hora é possível, mas pesa.
 - **Gente no caminho.** Ysolde e o Guarda Tomé na vila, Mira na bifurcação do bosque, Ravi na ponte, a Irmã Célia no portão das ruínas e o espectro de Sir Aldric na cripta dão as missões, as recompensas e a direção do próximo passo. O ponto que pisca no mapa mostra para onde ir.
 - **Raridade manda.** Épico é sempre melhor que Raro, e Raro é sempre melhor que Comum, em armas, escudos e amuletos. O número de **Poder** resume a força de cada item, e as setas ▲ ▼ comparam com o que está equipado.

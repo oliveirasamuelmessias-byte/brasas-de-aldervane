@@ -379,13 +379,15 @@ function damageEnemy(e, amt, sx, sy, o) {
   if (e.hp <= 0) killEnemy(e);
 }
 function killEnemy(e) {
-  e.dead = true; e.respawnT = 50; e.aggro = false;
+  e.dead = true; e.respawnT = RESPAWN_TIME; e.aggro = false;
   const d = e.def;
   puff(e.x, e.y, d.boss ? 30 : 10, e.type === 'gosma' ? '#8a4fe0' : '#6b6480', d.boss ? 30 : 16);
   ringFx(e.x, e.y, e.r * 2.2, PAL.cream);
   Sfx.play('kill');
   G.stats.kills++;
-  gainXp(e.summoned ? Math.round(e.xp / 3) : e.xp);
+  const xp = xpGain(e.summoned ? e.xp / 3 : e.xp, e.lvl, P.lvl);   // rende conforme a diferença de nível
+  floatText(e.x, e.y, '+' + xp + ' XP', 'xp', 74);
+  gainXp(xp);
   if (!e.summoned) dropLoot(e);
   const q = curStep();
   if (q.t === 'kill' && !e.summoned && q.kinds.includes(e.type)) {
@@ -855,7 +857,7 @@ function giveReward(r) {
     if (extra > 0) got.push(extra + ' de ouro pelas poções que não couberam');
   }
   if (r.item) {
-    const it = makeItem(r.item[1], r.item[2], r.item[0]);
+    const it = makeItem(r.item[1], r.item[2], r.item[0], r.item[3]);
     if (P.bag.length < BAG_SIZE) P.bag.push(it); else spawnPickup('item', P.x, P.y, { item: it });
     got.push(it.name + ' (' + RARITY[it.rar].name + ')');
   }
