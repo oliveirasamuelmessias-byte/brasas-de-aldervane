@@ -281,7 +281,13 @@ function xpGain(base, enemyLvl, heroLvl) {
   const k = g >= 0 ? 1 + XP_GAP.above * Math.min(g, XP_GAP.maxAbove) : XP_GAP.below[Math.min(-g, XP_GAP.below.length - 1)];
   return Math.max(1, Math.round(base * k));
 }
-const RESPAWN_TIME = 90;   // segundos até um inimigo comum voltar, com o herói longe
+const RESPAWN_TIME = 90;
+
+/* ---------- jogo em dupla ----------
+   Com dois heróis no mundo os inimigos aguentam mais (o dano deles não muda).
+   O XP de cada abate vai inteiro para os dois; o ouro apanhado também; item e poção ficam com quem pegou.
+   wait: segundos que o herói caído espera para se levantar enquanto o parceiro segue de pé. */
+const COOP = { hp: 1.6, bossHp: 1.9, wait: 5 };   // segundos até um inimigo comum voltar, com o herói longe
 const xpForLevel = lvl => lvl <= XP_TABLE.length ? XP_TABLE[lvl - 1] : Math.round(XP_TABLE[XP_TABLE.length - 1] * Math.pow(1.3, lvl - XP_TABLE.length));
 const LEVEL_GAIN = { hp: 8, dmg: 1.3, spell: 2 };   // o que o herói ganha por nível, fora os pontos de atributo
 const ATTRS = [

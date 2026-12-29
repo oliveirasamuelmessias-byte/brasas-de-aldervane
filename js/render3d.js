@@ -495,7 +495,7 @@ class Pool {
   end() { for (let i = this.n; i < this.items.length; i++) this.items[i].visible = false; }
 }
 const pools = {};
-let coins, parts, marker, aimArrow, slash, spinRing, hero = null, heroCls = null;
+let coins, parts, marker, aimArrow, slash, spinRing, slash2, spinRing2, hero = null, heroCls = null, mate = null, mateCls = null;
 const figs = new Map();
 function buildDynamics() {
   const arrow = (shaft, glow) => { const b = new Builder(); b.add(box(0.5, 0.04, 0.04), shaft, { glow }).add(cone(0.06, 0.17, 4), glow ? shaft : '#bbdeef', { r: [0, 0, -Math.PI / 2], p: [0.32, 0, 0], glow }).add(box(0.13, 0.11, 0.02), glow ? shaft : '#bd2042', { p: [-0.22, 0, 0], glow }).add(box(0.13, 0.02, 0.11), glow ? shaft : '#bd2042', { p: [-0.22, 0, 0], glow }); return b.build(); };
@@ -543,6 +543,9 @@ function buildDynamics() {
   aimArrow = new THREE.Mesh(ag, decalMat('#45ffdc', 0.75)); aimArrow.position.y = 0.04; scene.add(aimArrow);
   slash = new THREE.Mesh(new THREE.RingGeometry(0.66, 1, 18, 1, -0.8, 1.6).rotateX(-Math.PI / 2), decalMat('#eafffa', 0.6)); scene.add(slash);
   spinRing = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 28, 1, 0, 4.6).rotateX(-Math.PI / 2), decalMat('#eafffa', 0.55)); scene.add(spinRing);
+  // rastros dos golpes do parceiro (jogo em dupla)
+  slash2 = new THREE.Mesh(slash.geometry, decalMat('#c8fff4', 0.6)); slash2.visible = false; scene.add(slash2);
+  spinRing2 = new THREE.Mesh(spinRing.geometry, decalMat('#c8fff4', 0.55)); spinRing2.visible = false; scene.add(spinRing2);
   pools.eslash = new Pool(() => new THREE.Mesh(new THREE.RingGeometry(0.62, 1, 18, 1, -1, 2).rotateX(-Math.PI / 2), decalMat('#ffc2d2', 0.6)));
 }
 
@@ -552,50 +555,70 @@ function syncHero(dt, t, show) {
     if (hero) dropFig(hero);
     hero = makeFig(CLASSES[P.cls].model, { hero: true }); heroCls = P.cls; hero.face = P.aim; scene.add(hero.root);
   }
-  if (!hero) return;
-  hero.root.visible = show; aimArrow.visible = false; slash.visible = false; spinRing.visible = false;
-  if (!show) return;
-  const h = hero, tl = h.tilt, sp = h.spin, x = P.x * U, z = P.y * U;
+  if (hero) {
+    hero.root.visible = show; aimArrow.visible = false; slash.visible = false; spinRing.visible = false;
+    if (show) {
+      poseHero(P, hero, dt, t, slash, spinRing);
+      if (G.state === 'play' && !P.dead) { aimArrow.visible = true; aimArrow.position.set(P.x * U, 0.04, P.y * U); aimArrow.rotation.y = -P.aim; }
+    }
+  }
+  // o herói do parceiro (jogo em dupla): mesmo boneco, mesmos gestos, sem a seta de mira
+  const showM = show && M.on;
+  if (showM && mateCls !== M.cls) {
+    if (mate) dropFig(mate);
+    mate = makeFig(CLASSES[M.cls].model, { hero: true }); mateCls = M.cls; mate.face = M.aim; scene.add(mate.root);
+  }
+  if (mate) {
+    mate.root.visible = showM; slash2.visible = false; spinRing2.visible = false;
+    if (showM) {
+      poseHero(M, mate, dt, t, slash2, spinRing2);
+      const ghost = !M.dead && (M.away || M.busy);   // fora do jogo ou com um painel aberto: aparece desbotado
+      mate.mat.transparent = ghost; mate.mat.opacity = ghost ? 0.45 : 1; mate.mat.depthWrite = !ghost;
+    }
+  }
+}
+// Posa o boneco de um herói: H é o herói deste aparelho (P) ou o do parceiro (M)
+function poseHero(H, h, dt, t, slash, spinRing) {
+  const tl = h.tilt, sp = h.spin, x = H.x * U, z = H.y * U;
   h.root.position.set(x, 0, z);
   tl.rotation.set(0, 0, 0); tl.position.set(0, 0, 0); tl.scale.set(1, 1, 1); sp.rotation.set(0, 0, 0);
-  let twist = 0, face = P.aim;
-  if (P.dead) {
+  let twist = 0, face = H.aim;
+  if (H.dead) {
     h.deadK = Math.min(1, h.deadK + dt * 2.4);
     tl.rotation.x = -h.deadK * 1.45; tl.position.y = h.deadK * 0.08;
   } else {
     h.deadK = 0;
-    h.walkK = lerp(h.walkK, P.moving ? 1 : 0, 1 - Math.exp(-14 * dt));
-    const w = Math.sin(P.walkT * 11);
+    h.walkK = lerp(h.walkK, H.moving ? 1 : 0, 1 - Math.exp(-14 * dt));
+    const w = Math.sin(H.walkT * 11);
     tl.position.y = Math.abs(w) * 0.09 * h.walkK;
     tl.rotation.z = w * 0.07 * h.walkK;
     tl.rotation.x = 0.1 * h.walkK;
     tl.scale.y = 1 + Math.sin(t * 2.6) * 0.015;
-    if (P.dashT > 0) {
-      face = Math.atan2(P.dashDy, P.dashDx);
-      if (P.chargeHit) { tl.rotation.x = 0.5; tl.position.y = 0.05; }
-      else { sp.rotation.x = (1 - P.dashT / 0.17) * Math.PI * 2; tl.position.y = 0.12; }
-    } else if (P.spinT > 0) {
-      const k = 1 - P.spinT / 0.36;
+    if (H.dashT > 0) {
+      face = Math.atan2(H.dashDy, H.dashDx);
+      if (H.chargeHit) { tl.rotation.x = 0.5; tl.position.y = 0.05; }
+      else { sp.rotation.x = (1 - H.dashT / 0.17) * Math.PI * 2; tl.position.y = 0.12; }
+    } else if (H.spinT > 0) {
+      const k = 1 - H.spinT / 0.36;
       twist = k * Math.PI * 4; h.twist = twist;
       spinRing.visible = true; spinRing.position.set(x, 0.6, z); spinRing.scale.setScalar(2.3); spinRing.rotation.y = -k * Math.PI * 4; spinRing.material.opacity = 0.55 * (1 - k * 0.6);
-    } else if (P.swing) {
-      const s = P.swing, k = clamp(s.t / s.dur, 0, 1), q = 1 - (1 - k) * (1 - k);
+    } else if (H.swing) {
+      const s = H.swing, k = clamp(s.t / s.dur, 0, 1), q = 1 - (1 - k) * (1 - k);
       twist = s.dir * lerp(-0.7, 1.5, q); tl.rotation.x += 0.16;
       slash.visible = true; slash.position.set(x, 0.62, z); slash.scale.setScalar(s.reach * U);
       slash.rotation.y = -(s.ang + s.dir * (0.5 - q) * s.arc * 0.8); slash.material.opacity = 0.62 * (1 - k * k);
-    } else if (P.castT > 0) {
-      const k = clamp(P.castT / 0.2, 0, 1);
+    } else if (H.castT > 0) {
+      const k = clamp(H.castT / 0.2, 0, 1);
       tl.rotation.x -= 0.28 * k; tl.scale.y *= 1 - 0.06 * k;
     }
-    if (P.novaT > 0) { const k = 1 - P.novaT / 0.3; tl.position.y += Math.sin(k * Math.PI) * 0.4; tl.scale.multiplyScalar(1 + Math.sin(k * Math.PI) * 0.12); }
-    if (G.state === 'play') { aimArrow.visible = true; aimArrow.position.set(x, 0.04, z); aimArrow.rotation.y = -P.aim; }
+    if (H.novaT > 0) { const k = 1 - H.novaT / 0.3; tl.position.y += Math.sin(k * Math.PI) * 0.4; tl.scale.multiplyScalar(1 + Math.sin(k * Math.PI) * 0.12); }
   }
-  h.twist = P.spinT > 0 ? twist : lerp(h.twist, twist, 1 - Math.exp(-28 * dt));
+  h.twist = H.spinT > 0 ? twist : lerp(h.twist, twist, 1 - Math.exp(-28 * dt));
   tl.rotation.y = h.twist;
   h.face = angTo(h.face, face, 1 - Math.exp(-20 * dt));
   h.root.rotation.y = Math.PI / 2 - h.face;
-  h.mat.emissive.setRGB(P.hurtT > 0 ? 0.8 : 0, P.hurtT > 0 ? 0.1 : 0, P.hurtT > 0 ? 0.2 : 0);
-  const blink = !P.dead && P.inv > 0 && P.dashT <= 0 && P.hurtT <= 0 && Math.floor(t * 14) % 2 === 0;
+  h.mat.emissive.setRGB(H.hurtT > 0 ? 0.8 : 0, H.hurtT > 0 ? 0.1 : 0, H.hurtT > 0 ? 0.2 : 0);
+  const blink = !H.dead && H.inv > 0 && H.dashT <= 0 && H.hurtT <= 0 && Math.floor(t * 14) % 2 === 0;
   h.body.visible = !blink; h.sil.visible = !blink; if (h.glow) h.glow.visible = !blink;
 }
 
@@ -613,7 +636,7 @@ function animEnemy(e, f, dt, t) {
   }
   let target = f.face; const mx = e.x - f.lx, my = e.y - f.ly;
   if (FACE_ANG[st] || e.strikeT > 0) target = e.ang;
-  else if (e.aggro) target = Math.atan2(P.y - e.y, P.x - e.x);
+  else if (e.aggro) { const tg = e.tgt || P; target = Math.atan2(tg.y - e.y, tg.x - e.x); }
   else if (Math.hypot(mx, my) > 0.25) target = Math.atan2(my, mx);
   f.face = angTo(f.face, target, 1 - Math.exp(-12 * dt)); f.lx = e.x; f.ly = e.y;
   f.root.rotation.y = Math.PI / 2 - f.face;
@@ -807,6 +830,8 @@ function syncTags() {
       if (dist(x, y, P.x, P.y) > 340 || (G.near && G.near.kind === 'npc' && G.near.id === id)) continue;
       tagAt(n, n.name, 'npc', x, y, (f.def.h + (n.ghost ? 0.3 : 0.16)) * FIG_S);
     }
+    if (M.on && mate && dist(M.x, M.y, P.x, P.y) < 900)   // nome sobre o parceiro
+      tagAt(M, M.dead ? 'Parceiro caído' : M.away ? 'Parceiro fora do jogo' : 'Parceiro · Nv ' + M.lvl, M.dead || M.away ? 'mate off' : 'mate', M.x, M.y, (mate.def.h + 0.2) * FIG_S);
   }
   for (const [o, el] of tags) if (el._seen !== frameN) { el.remove(); tags.delete(o); }
 }
@@ -897,6 +922,10 @@ function drawMinimap() {
   for (const n of NPCS) c.fillRect(n.tx * 2 - 1, n.ty * 2 - 1, 3, 3);
   const q = questTarget();
   if (q && blink) { c.fillStyle = '#ffb943'; c.beginPath(); c.arc(q[0] * 2 + 1, q[1] * 2 + 1, 4, 0, 7); c.fill(); }
+  if (M.on) {   // parceiro: ponto verde-água
+    c.fillStyle = '#141128'; c.beginPath(); c.arc(M.x * U * 2, M.y * U * 2, 4, 0, 7); c.fill();
+    c.fillStyle = M.dead ? '#8f9bb7' : '#45ffdc'; c.beginPath(); c.arc(M.x * U * 2, M.y * U * 2, 2.6, 0, 7); c.fill();
+  }
   c.fillStyle = '#141128'; c.beginPath(); c.arc(P.x * U * 2, P.y * U * 2, 4, 0, 7); c.fill();
   c.fillStyle = '#ffffff'; c.beginPath(); c.arc(P.x * U * 2, P.y * U * 2, 2.6, 0, 7); c.fill();
 }

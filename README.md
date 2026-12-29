@@ -1,6 +1,6 @@
 # Brasas de Aldervane
 
-RPG de ação em 3D para jogar no navegador, de fantasia medieval e visto de cima. Versão 0.5, um protótipo curto.
+RPG de ação em 3D para jogar no navegador, de fantasia medieval e visto de cima. Versão 0.6, um protótipo curto, para jogar sozinho ou em dupla pela internet.
 
 **Jogar agora:** https://oliveirasamuelmessias-byte.github.io/brasas-de-aldervane/
 
@@ -15,6 +15,23 @@ O Barão Morvath recusou o próprio túmulo, e a sombra dele apodrece o bosque d
 - **Nível sobre a cabeça.** Todo inimigo mostra o nível (`Nv`). Acima do seu nível ele aguenta mais e bate mais forte; abaixo, cai depressa. Enfrentar um chefe antes da hora é possível, mas pesa.
 - **Gente no caminho.** Ysolde e o Guarda Tomé na vila, Mira na bifurcação do bosque, Ravi na ponte, a Irmã Célia no portão das ruínas e o espectro de Sir Aldric na cripta dão as missões, as recompensas e a direção do próximo passo. O ponto que pisca no mapa mostra para onde ir.
 - **Raridade manda.** Épico é sempre melhor que Raro, e Raro é sempre melhor que Comum, em armas, escudos e amuletos. O número de **Poder** resume a força de cada item, e as setas ▲ ▼ comparam com o que está equipado.
+
+## Jogo em dupla (beta)
+
+Dois heróis na mesma aventura, cada jogador no seu aparelho.
+
+1. Um jogador toca em **Jogar em dupla → Abrir sala** (ou, já dentro do jogo, em **Pausa → Abrir sala para um parceiro**) e recebe um código de 5 letras.
+2. O outro toca em **Jogar em dupla**, digita o código e entra. O convite copiado traz um link que já abre na tela de entrar.
+
+Como funciona:
+
+- **A jornada é de quem abriu a sala.** As missões, os baús e o mundo são os do anfitrião. O convidado joga com o herói dele e leva de volta o XP, o ouro e os itens que ganhar; a jornada salva do convidado fica como estava.
+- **Inimigos mais firmes.** Com dois heróis os inimigos têm 60% mais vida, e os chefes 90% mais.
+- **Partilha.** O XP de cada abate vai inteiro para os dois, o ouro apanhado vale para os dois, e as recompensas de missão também. Item e poção ficam com quem pegou.
+- **O jogo não para.** Com um parceiro na sala, abrir a ficha, a loja ou o menu não pausa o mundo: o herói fica parado, não leva dano e os inimigos não o perseguem.
+- **Quedas.** Quem cai espera 5 segundos e volta no último marco de pedra. Em luta de chefe, só volta quando a luta termina; se os dois caem, os inimigos se recompõem.
+- **Placar da dupla.** O menu mostra dano causado, abates e quedas de cada um; ao fim de cada caçada e de cada chefe aparece quem fez mais.
+- **Ligação.** Os dois aparelhos se ligam direto um ao outro (WebRTC, pela biblioteca PeerJS); um serviço público só apresenta um ao outro no começo. Passe o código só para quem você conhece. Em algumas redes de celular a ligação não fecha; nesse caso, tente pelo Wi-Fi. Se a ligação cair, o convidado tenta voltar sozinho e a sala continua aberta.
 
 ## Trilha sonora
 
@@ -57,9 +74,9 @@ Sem instalar, o botão **Tela cheia** (na tela de título e na pausa) também es
 
 ## Estrutura
 
-- `index.html`, `css/`, `js/`: o jogo. `js/game.js` tem as regras, `js/render3d.js` o desenho em 3D, `js/world.js` o mapa, `js/data.js` classes, inimigos e textos.
+- `index.html`, `css/`, `js/`: o jogo. `js/game.js` tem as regras, `js/render3d.js` o desenho em 3D, `js/world.js` o mapa, `js/data.js` classes, inimigos e textos, `js/net.js` o jogo em dupla.
 - `assets/glb/`: os modelos 3D originais. `assets/models.js` é a versão embutida que o jogo carrega.
-- `vendor/`: three.js r170 e as fontes.
+- `vendor/`: three.js r170, PeerJS 1.5.5 e as fontes.
 - `manifest.webmanifest`, `sw.js`, `icons/`: o que torna o jogo instalável e jogável sem internet.
 - `lancamento/`: capa e capturas de tela.
 
@@ -85,4 +102,5 @@ python3 tools/embutir-modelos.py
 
 - Modelos 3D: do autor do projeto.
 - Motor: [three.js](https://threejs.org), licença MIT (ver `vendor/LICENSE-three.txt`).
+- Ligação entre os aparelhos: [PeerJS](https://peerjs.com), licença MIT (ver `vendor/LICENSE-peerjs.txt`).
 - Fontes: Lilita One e Nunito, licença SIL OFL (ver `vendor/fonts/`).

@@ -52,6 +52,7 @@
       <span><img id="purse-pot" alt="Poções"><b id="pots">3</b></span>
     </div>
     <div class="quest"><h3><span id="quest-name">Missão</span><em id="quest-lvl" hidden></em></h3><p id="quest-txt"></p></div>
+    <div class="mate" id="mate" hidden><h3><span id="mate-name"></span><em id="mate-note"></em></h3><div class="bar hp" id="mate-bar"><i id="mate-fill"></i></div></div>
   </div>
 
   <div id="bossbar" hidden><span id="boss-name"></span><div class="bar boss"><i id="boss-fill"></i></div></div>
@@ -82,6 +83,7 @@
     <div class="title-actions" hidden>
       <button class="btn" id="btn-new">Nova jornada</button>
       <button class="btn alt" id="btn-continue" hidden>Continuar jornada</button>
+      <button class="btn alt" id="btn-coop">Jogar em dupla <em class="beta">beta</em></button>
     </div>
     <div class="title-extra">
       <button class="btn alt sm" id="btn-install" hidden>Instalar jogo</button>
@@ -98,7 +100,29 @@
       <dt>Interagir</dt><dd><kbd>F</kbd></dd>
     </dl>
     <p class="controls touchonly">No celular: alavanca do lado esquerdo, ações do lado direito. Deitar o aparelho dá mais campo de visão.</p>
-    <p class="credit">Versão 0.5 · feito com three.js</p>
+    <p class="credit">Versão 0.6 · feito com three.js</p>
+  </div>
+  <div id="coop" hidden>
+    <h2>Jogar em dupla</h2>
+    <p class="lede">Dois heróis na mesma aventura, cada um no seu aparelho. Um abre a sala e passa o código; o outro entra.</p>
+    <p class="coop-hero" id="coop-hero"></p>
+    <div class="coop-cards">
+      <div class="coop-card">
+        <h3>Abrir uma sala</h3>
+        <p>O parceiro entra na sua jornada: as missões e o mundo são os seus.</p>
+        <button class="btn" id="btn-host">Abrir sala</button>
+      </div>
+      <div class="coop-card">
+        <h3>Entrar numa sala</h3>
+        <p>Você leva o seu herói para a jornada do parceiro e traz de volta o que ganhar.</p>
+        <label for="room-code">Código da sala</label>
+        <input id="room-code" maxlength="5" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCDE">
+        <button class="btn" id="btn-join">Entrar</button>
+      </div>
+    </div>
+    <p class="coop-msg" id="coop-msg" role="status"></p>
+    <p class="coop-note">Os dois aparelhos se ligam direto um ao outro pela internet: passe o código só para quem você conhece. Em algumas redes de celular a ligação não fecha; se acontecer, tente pelo Wi-Fi.</p>
+    <button class="btn alt sm" id="btn-coop-back">Voltar</button>
   </div>
   <div id="class-select" hidden>
     <h2>Escolha seu herói</h2>
@@ -123,6 +147,8 @@
 <script src="js/audio.js"></script>
 <script src="js/music.js"></script>
 <script src="js/game.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/net.js"></script>
 <script src="js/ui.js"></script>
 <script src="assets/models.js"></script>
 <script type="module" src="js/render3d.js"></script>

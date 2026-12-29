@@ -228,13 +228,18 @@ function freeSpotNear(x, y, radius, r) {
 
 /* ---------- campo de fluxo: distância em ladrilhos até o herói ---------- */
 const Flow = { d: new Int16Array(MAP_W * MAP_H), q: new Int32Array(MAP_W * MAP_H) };
-function computeFlow(px, py) {
+// Parte de um herói ou de dois (jogo em dupla): cada ladrilho guarda a distância até o herói mais próximo
+function computeFlow(px, py, qx, qy) {
   const d = Flow.d, q = Flow.q;
   d.fill(-1);
-  const sx = Math.floor(px / TILE), sy = Math.floor(py / TILE);
-  if (!inMap(sx, sy)) return;
   let h = 0, t = 0;
-  q[t++] = tIdx(sx, sy); d[tIdx(sx, sy)] = 0;
+  const seed = (x, y) => {
+    const sx = Math.floor(x / TILE), sy = Math.floor(y / TILE);
+    if (!inMap(sx, sy) || d[tIdx(sx, sy)] === 0) return;
+    q[t++] = tIdx(sx, sy); d[tIdx(sx, sy)] = 0;
+  };
+  seed(px, py);
+  if (qx != null) seed(qx, qy);
   while (h < t) {
     const i = q[h++], dd = d[i];
     if (dd >= 30) continue;

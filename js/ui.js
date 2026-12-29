@@ -188,8 +188,18 @@ function bindInput() {
   $('btn-sound').addEventListener('click', () => UI.toggleSound());
   $('btn-music').addEventListener('click', () => { Sfx.resume(); UI.toggleMusic(); Sfx.play('ui'); });
   $('dialog').addEventListener('click', () => UI.dialogNext());
-  $('btn-new').addEventListener('click', () => { Sfx.resume(); Sfx.play('ui'); UI.showClasses(); });
-  $('btn-back').addEventListener('click', () => { Sfx.play('ui'); $('class-select').hidden = true; $('title-main').hidden = false; });
+  $('btn-new').addEventListener('click', () => { Sfx.resume(); Sfx.play('ui'); UI.afterClass = null; UI.showClasses(); });
+  $('btn-back').addEventListener('click', () => {
+    Sfx.play('ui');
+    if (UI.afterClass) { UI.afterClass = null; UI.coopShow(); } else { $('class-select').hidden = true; $('title-main').hidden = false; }
+  });
+  // jogo em dupla: abrir sala ou entrar com o código
+  $('btn-coop').addEventListener('click', () => { Sfx.resume(); Sfx.play('ui'); $('coop-msg').textContent = ''; UI.coopShow(); });
+  $('btn-coop-back').addEventListener('click', () => { Sfx.play('ui'); Net.close(); $('coop').hidden = true; $('title-main').hidden = false; });
+  $('btn-host').addEventListener('click', () => { Sfx.resume(); Sfx.play('ui'); UI.coopHost(); });
+  $('btn-join').addEventListener('click', () => { Sfx.resume(); Sfx.play('ui'); UI.coopJoin(); });
+  $('room-code').addEventListener('input', e => { e.target.value = roomCode(e.target.value); });
+  $('room-code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); UI.coopJoin(); } });
   $('btn-continue').addEventListener('click', () => {
     Sfx.resume(); const s = loadSave(); if (!s) return;
     applySave(s, false); UI.enterGame();
@@ -202,10 +212,14 @@ function bindInput() {
   $('class-cards').addEventListener('click', e => {
     const card = e.target.closest('[data-cls]'); if (!card) return;
     Sfx.resume(); Sfx.play('quest');
-    startNew(card.dataset.cls); UI.enterGame();
+    const after = UI.afterClass; UI.afterClass = null;
+    if (after) after(card.dataset.cls); else { startNew(card.dataset.cls); UI.enterGame(); }
   });
   $('panel-body').addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) UI.panelDo(b.dataset.do); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G.state !== 'title') saveGame(); if (G.state === 'play' && !P.dead) UI.openPause(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (G.state !== 'title') saveGame(); if (G.state === 'play' && !P.dead) UI.openPause(); }
+    Net.hidden(document.hidden);
+  });
   window.addEventListener('pagehide', () => { if (G.state !== 'title') saveGame(); });
 }
 
@@ -226,7 +240,7 @@ const svg = k => '<svg viewBox="0 0 24 24">' + ICON[k] + '</svg>';
 
 /* ---------- interface ---------- */
 const UI = {
-  cache: {}, dlg: null, panel: null, shopMsg: '',
+  cache: {}, dlg: null, panel: null, shopMsg: '', afterClass: null, wantRoom: false, roomMsg: '', deadK: '',
   set(id, prop, val) { const k = id + prop; if (this.cache[k] === val) return; this.cache[k] = val; const el = $(id); if (prop === 'text') el.textContent = val; else if (prop === 'hidden') el.hidden = val; else el.style.setProperty(prop, val); },
 
   toast(text, cls) {
@@ -277,6 +291,25 @@ const UI = {
     const n = G.state === 'play' ? G.near : null;
     this.set('prompt', 'hidden', !n);
     if (n) this.set('prompt-txt', 'text', promptLabel(n));
+    // jogo em dupla: quadro do parceiro (ou da sala, enquanto ele não chega)
+    this.set('mate', 'hidden', !Net.on);
+    if (Net.on) {
+      if (M.on) {
+        this.set('mate-name', 'text', CLASSES[M.cls].name + ' · Nv ' + M.lvl);
+        this.set('mate-bar', 'hidden', false);
+        this.set('mate-fill', 'width', pct(M.dead ? 0 : M.hp / M.maxHp));
+        this.set('mate-note', 'text', M.dead ? 'caído' : M.away ? 'fora do jogo' : Net.quietOn ? 'sem sinal…' : M.busy ? 'em pausa' : 'parceiro');
+      } else {
+        const st = Net.status;
+        this.set('mate-name', 'text', st === 'opening' ? 'Abrindo sala…' : st === 'waiting' ? 'Sala ' + Net.code : 'Sem ligação');
+        this.set('mate-bar', 'hidden', true);
+        this.set('mate-note', 'text', st === 'waiting' ? 'esperando parceiro' : '');
+      }
+      if (this.panel && this.panel.kind === 'dead' && M.on) {   // a espera para se levantar muda sozinha
+        const k = riseWait() + '|' + M.dead;
+        if (k !== this.deadK) { this.deadK = k; this.renderPanel(); }
+      }
+    }
   },
   setupSlots() {
     const c = CLASSES[P.cls];
@@ -333,8 +366,15 @@ const UI = {
       case 'sound': this.toggleSound(); return;
       case 'music': this.toggleMusic(); return;
       case 'full': Full.toggle(); return;
-      case 'respawn': $('panel').hidden = true; this.panel = null; respawnPlayer(); return;
+      case 'respawn': if (riseWait() !== 0) return; $('panel').hidden = true; this.panel = null; respawnPlayer(); return;
       case 'title': saveGame(); this.closePanel(); this.showTitle(); return;
+      // jogo em dupla
+      case 'host': this.wantRoom = true; this.roomMsg = ''; Net.open(); this.openPanel('room', true); return;
+      case 'room': this.roomMsg = ''; this.openPanel('room', true); return;
+      case 'copy': this.copyInvite(); return;
+      case 'share': this.shareInvite(); return;
+      case 'leave': Net.close(); if (this.panel) this.renderPanel(); UI.toast('A sala foi fechada. Você segue na jornada sozinho.'); return;
+      case 'retry': Net.retry(); return;
     }
     if (this.shopMsg) Sfx.play('deny');
     G.ps = pStats();
@@ -375,30 +415,94 @@ const UI = {
       row('Reforçar a proteção', '+1 de defesa permanente. Nível ' + ff + ' de ' + FORGE_MAX + '.', ff >= FORGE_MAX ? 'Máximo' : forgeCost(ff) + ' ouro', 'forge:def', ff >= FORGE_MAX) +
       '</ul></div><div><h4>Vender da bolsa</h4><ul class="items">' + sell + '</ul></div></div>';
   },
+  // placar da dupla: os dois são aliados, mas o jogo mostra quem fez mais
+  scoreHtml() {
+    const me = Net.score, mt = M.score;
+    const row = (label, a, b, low) => '<li><span>' + label + '</span><b' + ((low ? a < b : a > b) ? ' class="win"' : '') + '>' + a + '</b><b' + ((low ? b < a : b > a) ? ' class="win"' : '') + '>' + b + '</b></li>';
+    return '<h4>Placar da dupla</h4><ul class="score"><li class="head"><span></span><b>Você</b><b>Parceiro</b></li>' + row('Dano causado', Math.round(me.dmg), mt[0]) + row('Abates', me.kills, mt[1]) + row('Quedas', me.falls, mt[2], true) + '</ul>';
+  },
+  coopHtml() {
+    if (Net.guest) return this.scoreHtml() + '<p class="hint">Você está na sala ' + esc(Net.code) + ', na jornada do seu parceiro. O herói e tudo o que ele ganhar são seus.</p>';
+    if (!Net.on) return '<h4>Jogo em dupla <em class="beta">beta</em></h4><div class="stack"><button class="btn alt" data-do="host">Abrir sala para um parceiro</button></div>';
+    return (M.on ? this.scoreHtml() : '<h4>Jogo em dupla <em class="beta">beta</em></h4>') +
+      '<div class="stack"><button class="btn alt" data-do="room">' + (Net.status === 'opening' ? 'Abrindo sala…' : 'Sala ' + esc(Net.code) + ': convidar') + '</button><button class="btn alt" data-do="leave">Fechar a sala</button></div>';
+  },
   html_pause() {
     const c = CLASSES[P.cls];
-    return '<header><h2>Pausa</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header>' +
-      '<div class="stack"><button class="btn" data-do="close">Voltar ao jogo</button><button class="btn alt" data-do="sound">Som: ' + (Sfx.muted ? 'desligado' : 'ligado') + '</button><button class="btn alt" data-do="music">Música: ' + (Music.on ? 'ligada' : 'desligada') + '</button>' + (Full.ok() ? '<button class="btn alt" data-do="full">' + Full.label() + '</button>' : '') + '<button class="btn alt" data-do="title">Salvar e ir ao título</button></div>' +
+    return '<header><h2>' + (M.on ? 'Menu' : 'Pausa') + '</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header>' +
+      (M.on ? '<p class="hint first">Em dupla o jogo não para. Com este menu aberto o seu herói fica parado e os inimigos não o perseguem.</p>' : '') +
+      '<div class="stack"><button class="btn" data-do="close">Voltar ao jogo</button><button class="btn alt" data-do="sound">Som: ' + (Sfx.muted ? 'desligado' : 'ligado') + '</button><button class="btn alt" data-do="music">Música: ' + (Music.on ? 'ligada' : 'desligada') + '</button>' + (Full.ok() ? '<button class="btn alt" data-do="full">' + Full.label() + '</button>' : '') + '<button class="btn alt" data-do="title">' + (Net.guest ? 'Sair da sala e ir ao título' : Net.on ? 'Salvar, fechar a sala e ir ao título' : 'Salvar e ir ao título') + '</button></div>' +
+      this.coopHtml() +
       '<h4>Controles</h4><dl class="controls"><dt>Mover</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas</dd><dt>Atacar</dt><dd>clique, <kbd>J</kbd> ou <kbd>Espaço</kbd></dd><dt>Rolar</dt><dd><kbd>Shift</kbd>, <kbd>K</kbd> ou botão direito</dd>' +
       '<dt>Técnicas</dt><dd><kbd>Q</kbd> ' + SKILLS[c.s1].name + ' · <kbd>E</kbd> ' + SKILLS[c.s2].name + '</dd><dt>Poção</dt><dd><kbd>R</kbd></dd><dt>Interagir</dt><dd><kbd>F</kbd></dd><dt>Ficha</dt><dd><kbd>C</kbd></dd><dt>Som</dt><dd><kbd>M</kbd></dd></dl>' +
       '<p class="hint">O nível sobre a cabeça das criaturas mostra a força delas: acima do seu, batem mais forte e aguentam mais. Cada missão indica o nível recomendado.</p>' +
       '<p class="hint">O progresso é salvo nos marcos de pedra, ao subir de nível e ao avançar nas missões.</p>';
   },
+  html_room() {
+    if (Net.status === 'opening') return '<header><h2>Sala em dupla</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header><p class="say">Abrindo a sala…</p>';
+    if (!Net.on) return '<header><h2>Sala em dupla</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header><p class="say">' + esc(Net.err || 'A sala não está aberta.') + '</p><div class="stack"><button class="btn" data-do="host">Tentar de novo</button><button class="btn alt" data-do="close">Voltar ao jogo</button></div>';
+    return '<header><h2>Sala em dupla</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header>' +
+      '<p class="say">Passe este código para o seu parceiro. Ele abre o jogo, toca em “Jogar em dupla” e entra com o código.</p>' +
+      '<p class="roomcode" aria-label="Código da sala">' + esc(Net.code) + '</p>' +
+      '<div class="stack"><button class="btn" data-do="copy">Copiar o convite</button>' + (navigator.share ? '<button class="btn alt" data-do="share">Compartilhar</button>' : '') + '<button class="btn alt" data-do="close">' + (M.on ? 'Voltar ao jogo' : 'Jogar enquanto espero') + '</button></div>' +
+      (this.roomMsg ? '<p class="hint first">' + esc(this.roomMsg) + '</p>' : '') +
+      '<p class="hint">A jornada é a sua: as missões e o mundo são os seus, e cada um fica com o XP, o ouro e os itens que ganhar. Com dois heróis os inimigos aguentam mais.</p>' +
+      '<p class="hint">Os dois aparelhos se ligam direto um ao outro pela internet. Passe o código só para quem você conhece.</p>';
+  },
+  html_lost() {
+    const st = Net.status;
+    const msg = st === 'ended' ? 'O seu parceiro fechou a sala.' : st === 'joining' ? 'A ligação com a sala caiu. Tentando voltar…' : (Net.err || 'A ligação com a sala caiu.');
+    return '<header><h2>' + (st === 'ended' ? 'A sala fechou' : 'Ligação perdida') + '</h2></header><p class="say">' + esc(msg) + '</p><p class="say">O seu herói está salvo com tudo o que ganhou.</p>' +
+      '<div class="stack">' + (st === 'lost' ? '<button class="btn" data-do="retry">Tentar de novo</button>' : '') + '<button class="btn alt" data-do="title">Ir ao título</button></div>';
+  },
+  copyInvite() {
+    const text = 'Vem jogar Brasas de Aldervane comigo. Sala ' + Net.code + ': ' + Net.invite();
+    const done = ok => { this.roomMsg = ok ? 'Convite copiado. Cole na conversa com o seu parceiro.' : 'Não deu para copiar aqui. Passe o código ' + Net.code + ' para o seu parceiro.'; if (this.panel && this.panel.kind === 'room') this.renderPanel(); };
+    try { navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); } catch (e) { done(false); }
+  },
+  shareInvite() {
+    try { const p = navigator.share({ title: 'Brasas de Aldervane', text: 'Vem jogar Brasas de Aldervane comigo. Sala ' + Net.code + '.', url: Net.invite() }); if (p && p.catch) p.catch(() => { }); } catch (e) { /* compartilhamento cancelado */ }
+  },
+  // a ligação mudou de estado (net.js avisa): atualiza a tela que estiver aberta
+  netChanged() {
+    const st = Net.status;
+    if (G.state === 'title') {
+      $('btn-join').disabled = $('btn-host').disabled = st === 'joining';
+      if (st === 'joining') $('coop-msg').textContent = 'Procurando a sala ' + Net.code + '…';
+      else if (Net.err) { $('coop-msg').textContent = Net.err; this.coopShow(); }
+      return;
+    }
+    if (Net.guest && !M.on) {   // convidado sem ligação: o jogo espera numa tela própria
+      if (this.dlg) { $('dialog').hidden = true; this.dlg = null; G.state = 'play'; }
+      if (!this.panel || this.panel.kind !== 'lost') { this.panel = null; G.state = 'play'; this.openPanel('lost', false); } else this.renderPanel();
+      return;
+    }
+    if (this.wantRoom && Net.host && st === 'waiting') { this.wantRoom = false; if (G.state === 'play' || G.state === 'panel') this.openPanel('room', true); return; }
+    if (this.wantRoom && !Net.on && Net.err) { this.wantRoom = false; if (!this.panel || this.panel.kind !== 'room') this.toast(Net.err, 'warn'); }
+    if (this.panel && ['room', 'pause', 'dead'].includes(this.panel.kind)) this.renderPanel();
+  },
   html_dead() {
+    if (M.on) {
+      const w = riseWait();
+      const why = w < 0 ? 'A luta com o chefe continua: você volta quando ela terminar, ou se o seu parceiro também cair.' : w > 0 ? 'Você se levanta em ' + w + ' s, no último marco de pedra em que descansou.' : 'Você pode se levantar no último marco de pedra em que descansou.';
+      return '<header><h2>Você tombou</h2></header><p class="say">' + (M.dead ? 'Os dois caíram, e os inimigos se recompõem.' : 'O seu parceiro segue de pé.') + (this.lost ? ' Você perdeu ' + this.lost + ' de ouro.' : '') + '</p><p class="say">' + why + '</p>' +
+        '<div class="stack"><button class="btn" data-do="respawn"' + (w === 0 ? '' : ' disabled') + '>Levantar-se</button></div>';
+    }
     return '<header><h2>Você tombou</h2></header><p class="say">As brasas não deixam você partir. Você desperta no último marco de pedra' + (this.lost ? ', ' + this.lost + ' de ouro mais leve.' : '.') + '</p>' +
       '<div class="stack"><button class="btn" data-do="respawn">Levantar-se</button></div>';
   },
   html_victory() {
     const s = G.stats, m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
     return '<header><h2>Morvath enfim descansa</h2></header><p class="say">As brasas se apagam sobre Aldervane. Volte à Anciã Ysolde quando quiser, ou continue explorando.</p>' +
-      '<ul class="stats wide"><li><span>Tempo de jornada</span><b>' + m + ' min ' + String(sec).padStart(2, '0') + ' s</b></li><li><span>Inimigos derrotados</span><b>' + s.kills + '</b></li><li><span>Quedas</span><b>' + s.deaths + '</b></li><li><span>Nível alcançado</span><b>' + P.lvl + '</b></li></ul>' +
+      '<ul class="stats wide"><li><span>Tempo de jornada</span><b>' + m + ' min ' + String(sec).padStart(2, '0') + ' s</b></li><li><span>Inimigos derrotados</span><b>' + s.kills + '</b></li><li><span>Quedas</span><b>' + s.deaths + '</b></li><li><span>Nível alcançado</span><b>' + P.lvl + '</b></li></ul>' + (M.on ? this.scoreHtml() : '') +
       '<div class="stack"><button class="btn" data-do="close">Continuar explorando</button></div>';
   },
 
   /* ----- título e escolha de classe ----- */
   showTitle() {
     G.state = 'title'; Input.clear();
-    $('hud').hidden = true; $('title').hidden = false; $('title-main').hidden = false; $('class-select').hidden = true;
+    Net.close(); this.afterClass = null; this.wantRoom = false; $('coop-msg').textContent = '';
+    $('hud').hidden = true; $('title').hidden = false; $('title-main').hidden = false; $('class-select').hidden = true; $('coop').hidden = true;
     $('loading').hidden = true; document.querySelector('.title-actions').hidden = false;
     $('btn-continue').hidden = !loadSave();
   },
@@ -412,7 +516,28 @@ const UI = {
         '<p class="tech"><span>' + svg(c.s1) + SKILLS[c.s1].name + '</span><span>' + svg(c.s2) + SKILLS[c.s2].name + '</span></p><em>Jogar</em></button>';
     }).join('');
     $('class-warn').hidden = !loadSave();
-    $('title-main').hidden = true; $('class-select').hidden = false;
+    $('title-main').hidden = true; $('coop').hidden = true; $('class-select').hidden = false;
+  },
+  /* ----- jogo em dupla: telas do título ----- */
+  coopShow() {
+    const s = loadSave(), c = s && CLASSES[s.p.cls];
+    $('coop-hero').textContent = c ? 'Você joga com o seu herói salvo: ' + c.name + ', nível ' + s.p.lvl + '.' : 'Você ainda não tem herói: a escolha da classe vem em seguida.';
+    $('title-main').hidden = true; $('class-select').hidden = true; $('coop').hidden = false;
+  },
+  pickClass(fn) { this.afterClass = fn; this.showClasses(); $('class-warn').hidden = true; },
+  // abre a sala na jornada salva; sem jornada, começa uma
+  coopHost() {
+    const go = () => { this.wantRoom = true; this.roomMsg = ''; this.enterGame(); Net.open(); };
+    const s = loadSave();
+    if (s) { applySave(s, false); go(); } else this.pickClass(cls => { startNew(cls); go(); });
+  },
+  // entra na sala de outro jogador com o herói salvo; sem herói, escolhe a classe
+  coopJoin() {
+    const code = roomCode($('room-code').value);
+    $('room-code').value = code;
+    if (code.length !== 5) { $('coop-msg').textContent = 'O código da sala tem 5 letras ou números.'; return; }
+    const s = loadSave();
+    if (s) Net.join(code, { save: s }); else this.pickClass(cls => { this.coopShow(); Net.join(code, { cls }); });
   },
   enterGame() {
     $('title').hidden = true; $('hud').hidden = false; $('panel').hidden = true; $('dialog').hidden = true;
@@ -428,13 +553,20 @@ function boot() {
   Music.load(); UI.syncSound(); Music.start();
   const start = data => {
     if (data && data.save && data.save.p) { try { applySave(data.save, true); UI.enterGame(); } catch (e) { UI.showTitle(); } }
-    else UI.showTitle();
+    else {
+      UI.showTitle();
+      // convite: o link com ?sala=CÓDIGO abre direto na tela de entrar
+      let code = '';
+      try { code = roomCode(new URLSearchParams(location.search).get('sala')); } catch (e) { /* sem endereço legível */ }
+      if (code.length === 5) { $('room-code').value = code; UI.coopShow(); $('coop-msg').textContent = 'Convite para a sala ' + code + '. Toque em Entrar.'; }
+    }
     let last = performance.now();
     const loop = now => {
       requestAnimationFrame(loop);
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
       Input.tick(dt);
       update(dt);
+      Net.tick(dt);
       Render.frame(dt);
       UI.hud();
     };

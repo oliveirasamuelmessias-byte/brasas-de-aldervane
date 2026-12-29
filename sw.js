@@ -1,11 +1,11 @@
 /* Brasas de Aldervane: guarda os arquivos do jogo para ele abrir sem internet.
    Com internet, sempre busca a versão mais nova; sem internet, usa a cópia guardada. */
-const CACHE = 'aldervane-v5';
+const CACHE = 'aldervane-v6';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/data.js', 'js/world.js', 'js/audio.js', 'js/music.js', 'js/game.js', 'js/ui.js', 'js/render3d.js',
+  'js/data.js', 'js/world.js', 'js/audio.js', 'js/music.js', 'js/game.js', 'js/net.js', 'js/ui.js', 'js/render3d.js',
   'assets/models.js',
-  'vendor/three.module.min.js', 'vendor/GLTFLoader.js', 'vendor/BufferGeometryUtils.js',
+  'vendor/peerjs.min.js', 'vendor/three.module.min.js', 'vendor/GLTFLoader.js', 'vendor/BufferGeometryUtils.js',
   'vendor/fonts/LilitaOne-latin.woff2', 'vendor/fonts/Nunito-latin.woff2',
   'icons/icon-192.png', 'icons/icon-512.png'
 ];
