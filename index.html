@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Brasas de Aldervane</title>
-<meta name="claude:search" content="Brasas de Aldervane é um RPG de ação em tempo real em 3D para navegador, de fantasia medieval, visto de cima. O jogador escolhe entre Cavaleiro, Mago e Arqueiro, luta contra gosmas, lobos, goblins, cavaleiros caídos e chefes, sobe de nível, distribui atributos, equipa itens Comuns, Raros e Épicos e cumpre sete missões, uma por nível, dadas por personagens no caminho da vila até a cripta. Tem trilha sonora medieval própria, com harpa, alaúde, flauta e tambores, um tema para cada região e para os chefes. Visual low-poly colorido com heróis de rosto escuro e olhos brilhantes, em azul-marinho, dourado e verde-água. Também chamado de action RPG, hack and slash ou jogo de aventura top-down.">
-<meta name="description" content="RPG de ação em 3D para jogar no navegador. Escolha entre Cavaleiro, Mago e Arqueiro, limpe o bosque e desça à cripta de Aldervane.">
+<meta name="claude:search" content="Brasas de Aldervane é um RPG de ação em tempo real em 3D para navegador, de fantasia medieval, visto de cima. O jogador escolhe entre oito classes (Cavaleiro, Mago, Arqueiro, Bárbaro, Clériga, Ladino, Druida e Necromante), luta contra gosmas, lobos, goblins, cavaleiros caídos, bruxas, trolls e quatro chefes, sobe de nível, distribui atributos, equipa itens Comuns, Raros, Épicos e Lendários e cumpre treze missões em dois capítulos, dadas por personagens no caminho: da vila à cripta, e depois pelo Pântano das Brumas e pela Serra do Vigia. Dá para jogar sozinho ou em dupla pela internet, com placar da dupla. Tem trilha sonora medieval própria, com harpa, alaúde, flauta e tambores, um tema para cada região e para os chefes. Visual low-poly colorido com heróis de rosto escuro e olhos brilhantes, em azul-marinho, dourado e verde-água. Também chamado de action RPG, hack and slash ou jogo de aventura top-down.">
+<meta name="description" content="RPG de ação em 3D para jogar no navegador, sozinho ou em dupla. Escolha entre oito classes, desça à cripta de Aldervane e siga pelo pântano e pela serra.">
 <meta name="theme-color" content="#141128">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Brasas de Aldervane">
-<meta property="og:description" content="RPG de ação em 3D para jogar no navegador. Escolha entre Cavaleiro, Mago e Arqueiro, limpe o bosque e desça à cripta de Aldervane.">
+<meta property="og:description" content="RPG de ação em 3D para jogar no navegador, sozinho ou em dupla. Escolha entre oito classes, desça à cripta de Aldervane e siga pelo pântano e pela serra.">
 <meta property="og:image" content="https://oliveirasamuelmessias-byte.github.io/brasas-de-aldervane/lancamento/tela-5-grumak.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -43,7 +43,7 @@
     <button id="btn-pause">Pausa <kbd>Esc</kbd></button>
     <button id="btn-sound" aria-pressed="true">Som</button>
   </div>
-  <div id="toasts"></div>
+  <div id="toasts"><div id="buffs" hidden></div></div>
 
   <div class="side">
     <canvas id="minimap" width="208" height="136" aria-label="Mapa"></canvas>
@@ -52,7 +52,7 @@
       <span><img id="purse-pot" alt="Poções"><b id="pots">3</b></span>
     </div>
     <div class="quest"><h3><span id="quest-name">Missão</span><em id="quest-lvl" hidden></em></h3><p id="quest-txt"></p></div>
-    <div class="mate" id="mate" hidden><h3><span id="mate-name"></span><em id="mate-note"></em></h3><div class="bar hp" id="mate-bar"><i id="mate-fill"></i></div></div>
+    <div class="mate" id="mate" hidden><h3><span id="mate-name"></span><em id="mate-note"></em></h3><div class="bar hp" id="mate-bar"><i id="mate-fill"></i></div><p id="mate-score" hidden></p></div>
   </div>
 
   <div id="bossbar" hidden><span id="boss-name"></span><div class="bar boss"><i id="boss-fill"></i></div></div>
@@ -100,7 +100,7 @@
       <dt>Interagir</dt><dd><kbd>F</kbd></dd>
     </dl>
     <p class="controls touchonly">No celular: alavanca do lado esquerdo, ações do lado direito. Deitar o aparelho dá mais campo de visão.</p>
-    <p class="credit">Versão 0.6 · feito com three.js</p>
+    <p class="credit">Versão 0.7 · feito com three.js</p>
   </div>
   <div id="coop" hidden>
     <h2>Jogar em dupla</h2>

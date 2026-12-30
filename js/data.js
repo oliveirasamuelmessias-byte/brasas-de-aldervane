@@ -10,7 +10,7 @@ const TILE = 40;
 const MAP_W = 104, MAP_H = 68;
 
 // Tipos de chão
-const G_GRASS = 0, G_FOREST = 1, G_DIRT = 2, G_WATER = 3, G_BRIDGE = 4, G_STONE = 5, G_CRYPT = 6;
+const G_GRASS = 0, G_FOREST = 1, G_DIRT = 2, G_WATER = 3, G_BRIDGE = 4, G_STONE = 5, G_CRYPT = 6, G_MUD = 7, G_SNOW = 8;
 // Tipos de bloqueio (o que fica em cima do chão)
 const B_NONE = 0, B_TREE = 1, B_ROCK = 2, B_WALL = 3, B_HOUSE = 4, B_OBJ = 5, B_DOOR = 6, B_PILLAR = 7;
 
@@ -54,18 +54,54 @@ function angDiff(a, b) {
 const CLASSES = {
   cavaleiro: {
     name: 'Cavaleiro', model: 'Cavaleiro', attack: 'melee', s1: 'spin', s2: 'charge',
-    hp: 120, mp: 30, dmg: 10, def: 2, crit: 5, spd: 185, mpRegen: 2.5,
+    hp: 120, mp: 30, dmg: 10, def: 2, crit: 5, spd: 185, mpRegen: 2.5, meta: [5, 3, 2],
+    passive: ['Couraça', 'Começa com mais defesa que as outras classes.'],
     desc: 'Espada e escudo. Aguenta pancada e resolve de perto.'
   },
   mago: {
     name: 'Mago', model: 'Mago', attack: 'bolt', s1: 'nova', s2: 'fire',
-    hp: 80, mp: 70, dmg: 8.5, def: 0, crit: 5, spd: 185, mpRegen: 4.5,
+    hp: 80, mp: 70, dmg: 8.5, def: 0, crit: 5, spd: 185, mpRegen: 4.5, meta: [2, 5, 4],
+    passive: ['Fonte Arcana', 'A mana volta mais depressa.'],
     desc: 'Cajado e grimório. Frágil, mas castiga de longe.'
   },
   arqueiro: {
     name: 'Arqueiro', model: 'Arqueiro', attack: 'arrow', s1: 'volley', s2: 'pierce',
-    hp: 95, mp: 40, dmg: 8, def: 0, crit: 12, spd: 202, mpRegen: 3,
+    hp: 95, mp: 40, dmg: 8, def: 0, crit: 12, spd: 202, mpRegen: 3, meta: [3, 4, 5],
+    passive: ['Olho Vivo', 'Mais chance de acerto crítico.'],
     desc: 'Arco longo. Ligeiro, certeiro e difícil de alcançar.'
+  },
+  // swing: [golpe comum, terceiro golpe] de cada medida do corte
+  barbaro: {
+    name: 'Bárbaro', model: 'Barbaro', attack: 'melee', s1: 'quake', s2: 'rage',
+    hp: 135, mp: 30, dmg: 11, def: 1, crit: 6, spd: 180, mpRegen: 2.5, meta: [5, 4, 2],
+    swing: { reach: [74, 90], arc: [2.3, 3.0], dur: [0.24, 0.3], cd: [0.42, 0.62], mult: [1.25, 2.0] },
+    passive: ['Sangue Quente', 'Quanto menos vida, mais forte o golpe: até 40% a mais de dano.'],
+    desc: 'Martelo e machado. Lento, brutal, e mais perigoso quando ferido.'
+  },
+  cleriga: {
+    name: 'Clériga', model: 'Cleriga', attack: 'holy', s1: 'heal', s2: 'smite',
+    hp: 100, mp: 60, dmg: 8, def: 1, crit: 5, spd: 185, mpRegen: 4, meta: [3, 3, 4],
+    passive: ['Graça', 'Recupera vida aos poucos mesmo no meio da luta.'],
+    desc: 'Cajado e livro sagrado. Cura a dupla e castiga com luz.'
+  },
+  ladino: {
+    name: 'Ladino', model: 'Ladino', attack: 'melee', s1: 'vanish', s2: 'fan',
+    hp: 90, mp: 40, dmg: 8.5, def: 0, crit: 18, spd: 212, mpRegen: 3, meta: [2, 5, 2],
+    swing: { reach: [54, 62], arc: [1.7, 2.1], dur: [0.13, 0.17], cd: [0.2, 0.32], mult: [0.8, 1.5] },
+    passive: ['Golpe Certeiro', 'Os acertos críticos do Ladino causam mais dano.'],
+    desc: 'Duas adagas. Rápido, crítico, e some quando a coisa aperta.'
+  },
+  druida: {
+    name: 'Druida', model: 'Druida', attack: 'thorn', s1: 'roots', s2: 'wolf',
+    hp: 95, mp: 60, dmg: 8, def: 0, crit: 6, spd: 190, mpRegen: 4, meta: [3, 3, 5],
+    passive: ['Pele de Casca', 'Recebe 12% menos dano.'],
+    desc: 'Cajado vivo. Prende inimigos com raízes e chama um lobo aliado.'
+  },
+  necromante: {
+    name: 'Necromante', model: 'Necromante', attack: 'shade', s1: 'drain', s2: 'curse',
+    hp: 85, mp: 70, dmg: 8.5, def: 0, crit: 5, spd: 185, mpRegen: 4.5, meta: [2, 4, 5],
+    passive: ['Pacto das Sombras', 'Ao abater um inimigo comum, ergue a sombra dele para lutar por 12 s. Uma por vez, a cada 30 s. Não ergue chefes nem inimigos mais de dois níveis acima do seu.'],
+    desc: 'Cajado de caveira. Suga vida e ergue a sombra de quem abate.'
   }
 };
 const SKILLS = {
@@ -74,8 +110,26 @@ const SKILLS = {
   nova: { name: 'Nova Arcana', cost: 16, cd: 5, desc: 'Explosão em volta do mago que empurra os inimigos.' },
   fire: { name: 'Brasa', cost: 18, cd: 1.4, desc: 'Bola de fogo que explode ao acertar.' },
   volley: { name: 'Rajada', cost: 12, cd: 3.5, desc: 'Cinco flechas em leque.' },
-  pierce: { name: 'Flecha Perfurante', cost: 16, cd: 4.5, desc: 'Flecha pesada que atravessa todos na linha.' }
+  pierce: { name: 'Flecha Perfurante', cost: 16, cd: 4.5, desc: 'Flecha pesada que atravessa todos na linha.' },
+  quake: { name: 'Terremoto', cost: 14, cd: 5, desc: 'Golpeia o chão: fere e arremessa todos em volta.' },
+  rage: { name: 'Fúria', cost: 12, cd: 14, desc: 'Por 6 s bate 35% mais forte e corre mais.' },
+  heal: { name: 'Luz Curativa', cost: 20, cd: 8, desc: 'Cura você e o parceiro que estiver por perto.' },
+  smite: { name: 'Castigo', cost: 16, cd: 4.5, desc: 'Coluna de luz que explode onde você mira.' },
+  vanish: { name: 'Sumiço', cost: 14, cd: 10, desc: 'Some por 3 s: os inimigos perdem você de vista e o próximo golpe é crítico.' },
+  fan: { name: 'Leque de Adagas', cost: 14, cd: 5, desc: 'Oito adagas, uma para cada lado.' },
+  roots: { name: 'Raízes', cost: 16, cd: 7, desc: 'Prende no lugar os inimigos onde você mira.' },
+  wolf: { name: 'Lobo Aliado', cost: 22, cd: 22, desc: 'Chama um lobo que luta ao seu lado por 20 s.' },
+  drain: { name: 'Toque Sombrio', cost: 14, cd: 4, desc: 'Projétil que devolve em vida metade do dano causado.' },
+  curse: { name: 'Maldição', cost: 16, cd: 8, desc: 'Inimigos onde você mira sofrem 30% mais dano por 6 s.' }
 };
+// ataque básico à distância das classes novas: [golpe comum, terceiro golpe]
+const SHOT_ATK = {
+  holy: { spd: 520, r: [7, 9], mult: [1, 1.6], life: 0.8, aoe: [0, 40], cd: [0.42, 0.5], kb: 40 },
+  thorn: { spd: 600, r: [6, 8], mult: [0.95, 1.6], life: 0.75, aoe: [0, 0], cd: [0.36, 0.46], kb: 30 },
+  shade: { spd: 440, r: [7, 10], mult: [1.05, 1.8], life: 0.9, aoe: [0, 50], cd: [0.44, 0.54], kb: 40 }
+};
+// Pacto das Sombras (Necromante): a sombra tem parte da vida e do dano de quem caiu
+const PACT = { hp: 0.4, dmg: 0.45, life: 12, cd: 30, gap: 2 };
 const SKILL_UNLOCK = { s1: 2, s2: 4 };
 
 /* ---------- inimigos ----------
@@ -93,7 +147,17 @@ const ENEMIES = {
   esqueleto: { name: 'Cavaleiro Caído',    lvl: 4, hp: 72,  dmg: 16, spd: 98,  r: 13, xp: 28,  gold: [5, 12],    aggro: 280, ai: 'melee',  tier: 2, reach: 52, windup: 0.5 },
   aparicao:  { name: 'Aparição',           lvl: 6, hp: 54,  dmg: 18, spd: 128, r: 13, xp: 34,  gold: [6, 14],    aggro: 320, ai: 'blink',  tier: 3, light: true, reach: 48, windup: 0.34 },
   ogro:      { name: 'Grumak, o Carcereiro', lvl: 5, hp: 440, dmg: 26, spd: 78, r: 27, xp: 160, gold: [60, 80],  aggro: 340, ai: 'ogre',   tier: 2, boss: true, unique: 'ogro' },
-  morvath:   { name: 'Morvath, o Barão Sem Túmulo', lvl: 7, hp: 950, dmg: 28, spd: 92, r: 24, xp: 400, gold: [150, 200], aggro: 400, ai: 'boss', tier: 3, boss: true, unique: 'boss' }
+  morvath:   { name: 'Morvath, o Barão Sem Túmulo', lvl: 7, hp: 950, dmg: 28, spd: 92, r: 24, xp: 400, gold: [150, 200], aggro: 400, ai: 'boss', tier: 3, boss: true, unique: 'boss', finale: 1 },
+  // Segundo capítulo: Pântano das Brumas
+  // burst: estoura ao morrer · shot/volley/fan/shotSpd: o que o atirador dispara (por padrão, uma flecha)
+  lodo:      { name: 'Gosma do Lodo',      lvl: 6, hp: 70,  dmg: 17, spd: 100, r: 14, xp: 36,  gold: [6, 13],    aggro: 240, ai: 'hop',    tier: 3, light: true, burst: true },
+  bruxa:     { name: 'Bruxa do Brejo',     lvl: 7, hp: 58,  dmg: 19, spd: 94,  r: 12, xp: 44,  gold: [8, 16],    aggro: 350, ai: 'ranged', tier: 3, light: true, shot: 'glob', volley: 3, fan: 0.3, shotSpd: 290 },
+  maelodo:   { name: 'Mãe do Lodo',        lvl: 8, hp: 1100, dmg: 27, spd: 70, r: 34, xp: 480, gold: [130, 170], aggro: 380, ai: 'brood',  tier: 3, boss: true, unique: 'lodo', brood: 'lodo' },
+  // Segundo capítulo: Serra do Vigia
+  lobon:     { name: 'Lobo das Neves',     lvl: 8, hp: 80,  dmg: 21, spd: 165, r: 13, xp: 48,  gold: [8, 16],    aggro: 260, ai: 'lunge',  tier: 3, light: true },
+  xama:      { name: 'Xamã da Serra',      lvl: 9, hp: 70,  dmg: 22, spd: 100, r: 12, xp: 54,  gold: [10, 18],   aggro: 350, ai: 'ranged', tier: 3, light: true, shot: 'shard', volley: 2, fan: 0.16, shotSpd: 400 },
+  troll:     { name: 'Troll da Neve',      lvl: 9, hp: 280, dmg: 27, spd: 80,  r: 23, xp: 120, gold: [16, 28],   aggro: 320, ai: 'ogre',   tier: 3 },
+  hrim:      { name: 'Hrimgar, o Rei da Serra', lvl: 10, hp: 1500, dmg: 31, spd: 86, r: 28, xp: 700, gold: [220, 280], aggro: 340, ai: 'king', tier: 3, boss: true, unique: 'rei', brood: 'lobon', finale: 2 }
 };
 // Quanto cada nível acima (ou abaixo) do nível da tabela muda o bicho
 const ENEMY_STEP = { hp: 0.15, dmg: 0.08, xp: 0.12 };
@@ -127,7 +191,16 @@ const SPAWNS = [
   // Cripta (nível 6) e o Barão (nível 7)
   ['esqueleto', 68, 50, 6], ['esqueleto', 78, 50, 6], ['esqueleto', 73, 53, 6], ['arqueiro', 66, 53, 6],
   ['aparicao', 88, 47, 6], ['aparicao', 94, 50, 6], ['aparicao', 90, 54, 6], ['arqueiro', 95, 46, 6], ['arqueiro', 87, 51, 6],
-  ['morvath', 91, 63, 7]
+  ['morvath', 91, 63, 7],
+  // ----- Pântano das Brumas (níveis 6 e 7) e a Mãe do Lodo (nível 8) -----
+  ['lodo', 24, 54, 6], ['lodo', 27, 57, 6], ['lodo', 30, 55, 6], ['lodo', 28, 52, 6], ['lodo', 23, 57, 6], ['lodo', 31, 58, 6],
+  ['lodo', 8, 58, 6], ['lodo', 10, 60, 6], ['bruxa', 7, 60, 7],                                   // recanto do baú, a oeste
+  ['bruxa', 46, 47, 7], ['bruxa', 49, 48, 7], ['bruxa', 51, 50, 7], ['bruxa', 49, 51, 7], ['lobo', 44, 47, 7], ['lobo', 52, 47, 7],   // longe o bastante da cabana da Dalva
+  ['maelodo', 50, 61, 8], ['lodo', 45, 60, 7], ['lodo', 54, 59, 7],
+  // ----- Serra do Vigia (níveis 8 e 9) e Hrimgar (nível 10) -----
+  ['lobon', 21, 15, 8], ['lobon', 22, 17, 8], ['lobon', 23, 14, 8], ['lobon', 25, 16, 8], ['lobon', 27, 15, 8], ['lobon', 26, 13, 8],
+  ['troll', 30, 5, 9], ['troll', 32, 8, 9], ['troll', 29, 9, 9], ['xama', 32, 3, 9], ['xama', 33, 10, 9], ['xama', 29, 4, 9],
+  ['hrim', 7, 6, 10], ['xama', 4, 8, 9], ['xama', 10, 5, 9]
 ];
 const SUMMON_LVL = 5;   // nível dos caídos que Morvath ergue
 
@@ -138,7 +211,11 @@ const CHESTS = [
   { id: 'c3', tx: 48, ty: 12, tier: 2, minRar: 1 },
   { id: 'c4', tx: 87, ty: 28, tier: 2, minRar: 1 },
   { id: 'c5', tx: 64, ty: 13, tier: 2, minRar: 1 },
-  { id: 'c6', tx: 95, ty: 55, tier: 3, minRar: 2 }
+  { id: 'c6', tx: 95, ty: 55, tier: 3, minRar: 2 },
+  { id: 'c7', tx: 50, ty: 47, tier: 3, minRar: 1 },     // bosque das bruxas
+  { id: 'c8', tx: 6, ty: 57, tier: 3, minRar: 2 },      // recanto a oeste do pântano
+  { id: 'c9', tx: 33, ty: 5, tier: 3, minRar: 2 },      // passo dos trolls
+  { id: 'c10', tx: 4, ty: 4, tier: 3, minRar: 3 }       // atrás do trono de Hrimgar: Lendário
 ];
 
 // Barris quebráveis (ladrilhos). Só entram os que caírem em chão livre.
@@ -147,7 +224,9 @@ const BARRELS = [
   [50, 42], [54, 41], [48, 41], [50, 13], [46, 13], [59, 29], [44, 33],
   [63, 25], [69, 25], [69, 38], [71, 25], [79, 38], [81, 38], [88, 25], [88, 38], [63, 12], [88, 12], [88, 23], [71, 37],
   [65, 47], [81, 47], [65, 54], [81, 54], [86, 45], [96, 45], [86, 56], [96, 56],
-  [82, 59], [100, 59], [82, 66], [100, 66]
+  [82, 59], [100, 59], [82, 66], [100, 66],
+  [19, 51], [14, 51], [22, 56], [32, 52], [36, 49], [41, 52], [43, 48], [53, 49], [44, 62], [56, 62], [9, 56],
+  [9, 17], [15, 15], [18, 16], [28, 17], [16, 5], [20, 5], [28, 10], [34, 7], [11, 8], [3, 8]
 ];
 
 // Marcos de pedra: curam, salvam e viram ponto de retorno
@@ -156,7 +235,11 @@ const WAYSTONES = [
   { id: 'w1', tx: 45, ty: 29, name: 'Ponte do Bosque' },
   { id: 'w2', tx: 64, ty: 28, name: 'Portão das Ruínas' },
   { id: 'w3', tx: 76, ty: 48, name: 'Antecâmara da Cripta' },
-  { id: 'w4', tx: 88, ty: 56, name: 'Limiar do Barão' }
+  { id: 'w4', tx: 88, ty: 56, name: 'Limiar do Barão' },
+  { id: 'w5', tx: 19, ty: 49, name: 'Cais do Pântano' },
+  { id: 'w6', tx: 40, ty: 55, name: 'Cabana da Erveira' },
+  { id: 'w7', tx: 13, ty: 17, name: 'Acampamento da Serra' },
+  { id: 'w8', tx: 20, ty: 7, name: 'Torre do Vigia' }
 ];
 
 /* ---------- personagens ----------
@@ -169,7 +252,11 @@ const NPCS = [
   { id: 'mira', name: 'Mira, a Lenhadora', tx: 33, ty: 28 },
   { id: 'ravi', name: 'Ravi, o Batedor', tx: 44, ty: 32 },
   { id: 'celia', name: 'Irmã Célia', tx: 60, ty: 28 },
-  { id: 'aldric', name: 'Sir Aldric, o Espectro', tx: 73, ty: 44, ghost: true, spots: [[0, 73, 44], [17, 88, 54]] }
+  { id: 'aldric', name: 'Sir Aldric, o Espectro', tx: 73, ty: 44, ghost: true, spots: [[0, 73, 44], [17, 88, 54]] },
+  { id: 'nilo', name: 'Nilo, o Barqueiro', tx: 15, ty: 49 },
+  { id: 'dalva', name: 'Dalva, a Erveira', tx: 38, ty: 54 },
+  { id: 'hilda', name: 'Capitã Hilda', tx: 11, ty: 15 },
+  { id: 'orin', name: 'Orin, o Vigia', tx: 18, ty: 7 }
 ];
 
 /* ---------- itens ----------
@@ -180,27 +267,28 @@ const NPCS = [
 const RARITY = [
   { name: 'Comum', color: '#bbdeef' },
   { name: 'Raro', color: '#45ffdc' },
-  { name: 'Épico', color: '#ff5c8a' }
+  { name: 'Épico', color: '#ff5c8a' },
+  { name: 'Lendário', color: '#ffb943' }   // não sai por sorteio: só de chefes, baús e recompensas do segundo capítulo
 ];
 // Chance de sair [Raro, Épico] conforme o tier da região: quanto mais fundo, melhor o saque
 const RARITY_ODDS = [[0.22, 0.02], [0.30, 0.07], [0.38, 0.13]];
-// Faixas [mínimo, máximo] por grau (0 a 8)
+// Faixas [mínimo, máximo] por grau (0 a 8; de 9 a 11 são os Lendários)
 const ITEM_BANDS = {
   arma: {
-    dmg: [[5, 6], [8, 9], [10, 11], [13, 14], [15, 17], [18, 20], [22, 24], [25, 28], [29, 33]],
-    crit: [2, 2, 2, 4, 4, 4, 6, 6, 6]   // só espadas
+    dmg: [[5, 6], [8, 9], [10, 11], [13, 14], [15, 17], [18, 20], [22, 24], [25, 28], [29, 33], [35, 37], [38, 40], [41, 45]],
+    crit: [2, 2, 2, 4, 4, 4, 6, 6, 6, 8, 8, 8]   // só espadas
   },
   armadura: {
-    def: [[2, 2], [3, 3], [4, 4], [5, 6], [7, 7], [8, 9], [11, 11], [12, 13], [15, 16]],
-    hp: [[10, 12], [14, 16], [18, 20], [24, 27], [30, 33], [36, 40], [46, 50], [54, 58], [64, 70]]
+    def: [[2, 2], [3, 3], [4, 4], [5, 6], [7, 7], [8, 9], [11, 11], [12, 13], [15, 16], [18, 18], [19, 20], [21, 23]],
+    hp: [[10, 12], [14, 16], [18, 20], [24, 27], [30, 33], [36, 40], [46, 50], [54, 58], [64, 70], [76, 80], [84, 88], [92, 100]]
   },
   amuleto: {
-    mp: [[10, 12], [14, 16], [18, 20], [24, 27], [30, 33], [36, 40], [46, 50], [54, 58], [64, 70]],
-    crit: [2, 2, 3, 4, 5, 6, 8, 9, 11],
-    hp: [0, 0, 0, 8, 12, 16, 22, 28, 36]
+    mp: [[10, 12], [14, 16], [18, 20], [24, 27], [30, 33], [36, 40], [46, 50], [54, 58], [64, 70], [76, 80], [84, 88], [92, 100]],
+    crit: [2, 2, 3, 4, 5, 6, 8, 9, 11, 13, 14, 15],
+    hp: [0, 0, 0, 8, 12, 16, 22, 28, 36, 42, 48, 54]
   }
 };
-const ITEM_VALUE = [12, 18, 26, 40, 55, 75, 110, 150, 200];   // preço de venda por grau
+const ITEM_VALUE = [12, 18, 26, 40, 55, 75, 110, 150, 200, 260, 320, 400];   // preço de venda por grau
 const SLOT_LABEL = { arma: 'Arma', armadura: 'Escudo', amuleto: 'Amuleto' };
 // armas: [nome, modelo do kit usado no chão e nos ícones]
 const ITEM_NAMES = {
@@ -212,7 +300,13 @@ const ITEM_NAMES = {
   armadura: [['Broquel de Madeira', 'Escudo de Viajante'], ['Escudo Reforçado', 'Égide de Ferro'], ['Baluarte do Vigia', 'Escudo das Cinzas']],
   amuleto: [['Amuleto de Osso', 'Fita Benta'], ['Pingente de Âmbar', 'Anel de Prata'], ['Sigilo de Jade', 'Olho de Cinza']]
 };
-const itemGrade = it => clamp(it.rar | 0, 0, 2) * 3 + clamp((it.tier | 0) - 1, 0, 2);
+// nomes próprios dos Lendários
+const LEGEND_NAMES = {
+  arma: [['Brasa Viva', 'Espada'], ['Dente de Hrimgar', 'Machado'], ['Alvorada de Aldervane', 'Espada']],
+  armadura: ['Muralha do Vigia', 'Coração da Serra'],
+  amuleto: ['Lágrima das Brumas', 'Última Brasa']
+};
+const itemGrade = it => clamp(it.rar | 0, 0, 3) * 3 + clamp((it.tier | 0) - 1, 0, 2);
 const isStartGear = it => !!it && String(it.id).startsWith('s-');
 // Calcula os bônus do item a partir do grau. it.q (0 a 1) é a sorte dentro da faixa.
 function setItemStats(it) {
@@ -241,11 +335,12 @@ function makeItem(tier, minRar, slot, maxRar) {
   slot = slot || pick(['arma', 'armadura', 'amuleto']);
   tier = clamp(tier | 0, 1, 3);
   const [rare, epic] = RARITY_ODDS[tier - 1], roll = Math.random();
-  const rar = Math.min(Math.max(roll < epic ? 2 : roll < epic + rare ? 1 : 0, minRar || 0), maxRar == null ? 2 : maxRar);
+  const rar = Math.min(Math.max(roll < epic ? 2 : roll < epic + rare ? 1 : 0, minRar || 0), maxRar == null ? Math.max(2, minRar || 0) : maxRar);
   const it = { id: 'i' + Date.now().toString(36) + (_itemSeq++).toString(36), slot, tier, rar, q: Math.random(), name: '', model: '', dmg: 0, def: 0, hp: 0, mp: 0, crit: 0, value: 0 };
-  if (slot === 'arma') [it.name, it.model] = pick(ITEM_NAMES.arma[tier - 1]);
-  else if (slot === 'armadura') { it.name = pick(ITEM_NAMES.armadura[tier - 1]); it.model = 'Escudo'; }
-  else { it.name = pick(ITEM_NAMES.amuleto[tier - 1]); it.model = 'Gema'; }
+  const N = rar >= 3 ? LEGEND_NAMES : null;
+  if (slot === 'arma') [it.name, it.model] = pick(N ? N.arma : ITEM_NAMES.arma[tier - 1]);
+  else if (slot === 'armadura') { it.name = pick(N ? N.armadura : ITEM_NAMES.armadura[tier - 1]); it.model = 'Escudo'; }
+  else { it.name = pick(N ? N.amuleto : ITEM_NAMES.amuleto[tier - 1]); it.model = 'Gema'; }
   return setItemStats(it);
 }
 function itemStatsText(it) {
@@ -383,8 +478,70 @@ const QUESTS = [
   { id: 'volta', t: 'talk', npc: 'ysolde', name: 'Aldervane livre', text: 'Morvath caiu. Volte à Anciã Ysolde, na vila.',
     reward: { gold: 150, item: ['arma', 3, 2] },
     say: ['Morvath enfim descansa. As brasas se apagaram, e o céu voltou a ser só céu.',
-      'Aldervane deve a você mais do que ouro. Leve isto: estava guardado para quem voltasse.'] },
-  { id: 'fim', t: 'end', text: 'Aldervane está livre. Explore à vontade.' }
+      'Aldervane deve a você mais do que ouro. Leve isto: estava guardado para quem voltasse.',
+      'Mas a sombra dele deixou filhotes. Uma névoa verde subiu do pântano, ao sul da vila, e o barqueiro Nilo jura que o lodo anda sozinho. Quando tiver fôlego, vá ouvi-lo.'] },
+
+  /* ----- Segundo capítulo: o Pântano das Brumas ----- */
+  { id: 'nilo', t: 'talk', npc: 'nilo', name: 'As Brumas', lvl: 6, text: 'Siga a trilha ao sul da vila e fale com Nilo, o Barqueiro.',
+    say: ['Então você é quem deitou o Barão. Pois o que ele largou no mundo veio parar aqui: o lodo do pântano criou vontade própria.',
+      'Dê fim a cinco Gosmas do Lodo, nas poças a leste do cais. E guarde isto: elas estouram depois de mortas. Bateu, matou, saia de perto.'] },
+  { t: 'kill', name: 'Lodo que anda', lvl: 6, kinds: ['lodo'], n: 5, at: [27, 55], giver: 'nilo',
+    text: 'Elimine Gosmas do Lodo nas poças a leste do cais ({n}/5).',
+    wait: 'As poças ficam a leste daqui, seguindo a trilha de lama. Cinco gosmas. E não fique por perto quando elas caírem.' },
+  { t: 'talk', npc: 'nilo', name: 'Lodo que anda', text: 'Volte a Nilo, no Cais do Pântano.',
+    reward: { xp: 120, gold: 80, potions: 2 },
+    say: ['Cinco a menos, e o remo voltou a entrar na água sem grudar.',
+      'Quem entende destas brumas é a erveira Dalva. A cabana dela fica numa ilha de terra firme, além das poças, sempre para o leste.'] },
+
+  { id: 'dalva', t: 'talk', npc: 'dalva', name: 'As Brumas', lvl: 7, text: 'Atravesse as poças para o leste e fale com Dalva, a Erveira.',
+    say: ['Chegou inteiro, bom sinal. As bruxas do brejo fizeram ninho no bosque ao norte desta ilha e são elas que alimentam o lodo.',
+      'Cale quatro delas. Atiram três bolhas de uma vez, em leque: corra de lado, nunca para trás.'] },
+  { t: 'kill', name: 'O ninho das bruxas', lvl: 7, kinds: ['bruxa'], n: 4, at: [48, 49], giver: 'dalva',
+    text: 'Derrote Bruxas do Brejo no bosque ao norte da cabana ({n}/4).',
+    wait: 'O ninho fica no bosque ao norte e a leste daqui. Quatro bruxas. Corra de lado quando elas atirarem.' },
+  { t: 'talk', npc: 'dalva', name: 'O ninho das bruxas', text: 'Volte a Dalva, na cabana da ilha.',
+    reward: { xp: 160, gold: 100, item: [null, 3, 2, 2] },
+    say: ['O brejo já respira melhor. Fique com isto, guardei para quem merecesse.',
+      'Falta a raiz do mal: a Mãe do Lodo, no poço ao sul daqui. Ela salta e esmaga onde cai, cospe bolhas e pare filhotes quando se fere.',
+      'Olhe o chão: a sombra mostra onde ela vai cair. Descanse no marco antes de ir.'] },
+  { t: 'boss', name: 'A Mãe do Lodo', lvl: 8, unique: 'lodo', at: [50, 61], giver: 'dalva',
+    text: 'Derrote a Mãe do Lodo no poço ao sul da cabana da Erveira.',
+    reward: { xp: 200, gold: 120 },
+    wait: 'O poço fica ao sul e a leste da cabana. Quando o chão avisar onde ela vai cair, não esteja lá.' },
+
+  /* ----- Segundo capítulo: a Serra do Vigia ----- */
+  { id: 'hilda', t: 'talk', npc: 'hilda', name: 'A Serra do Vigia', lvl: 8, text: 'O pântano está limpo. Suba a trilha ao norte da vila e fale com a Capitã Hilda.',
+    say: ['Você é quem limpou o pântano? Então a notícia corre mais do que eu pensava. Aqui em cima o problema tem dente: os lobos das neves desceram da serra.',
+      'Derrube cinco, na encosta a leste do acampamento. São mais rápidos que os do bosque, e o bote vem do mesmo jeito: cabeça baixa, depois o salto.'] },
+  { t: 'kill', name: 'Dentes na neve', lvl: 8, kinds: ['lobon'], n: 5, at: [23, 15], giver: 'hilda',
+    text: 'Derrube Lobos das Neves na encosta a leste do acampamento ({n}/5).',
+    wait: 'A encosta fica a leste, seguindo a trilha na neve. Cinco lobos, e meus batedores voltam a subir.' },
+  { t: 'talk', npc: 'hilda', name: 'Dentes na neve', text: 'Volte à Capitã Hilda, no acampamento da serra.',
+    reward: { xp: 180, gold: 120, potions: 3 },
+    say: ['Cinco lobos. Meus batedores levariam uma semana.',
+      'O velho Orin ainda guarda a torre do vigia, ao norte da encosta. Foi ele quem viu o que desceu do gelo. Suba e ouça.'] },
+
+  { id: 'orin', t: 'talk', npc: 'orin', name: 'A Serra do Vigia', lvl: 9, text: 'Suba ao norte da encosta e fale com Orin, o Vigia.',
+    say: ['Trinta invernos nesta torre e nunca vi a serra tão cheia. Os trolls tomaram o passo a leste, e os xamãs atiram gelo de trás deles.',
+      'Derrube três trolls. Lutam como o carcereiro das ruínas: quando erguerem o braço, saia de baixo; quando correrem, deixe passar.'] },
+  { t: 'kill', name: 'O passo dos trolls', lvl: 9, kinds: ['troll'], n: 3, at: [30, 7], giver: 'orin',
+    text: 'Derrube Trolls da Neve no passo a leste da torre ({n}/3).',
+    wait: 'O passo fica a leste da torre. Três trolls. Não troque golpes parado: eles aguentam mais do que você.' },
+  { t: 'talk', npc: 'orin', name: 'O passo dos trolls', text: 'Volte a Orin, na Torre do Vigia.',
+    reward: { xp: 220, gold: 150, item: [null, 3, 2, 2] },
+    say: ['O passo está livre. Tome, era do último capitão desta torre.',
+      'Agora o que comanda tudo isso: Hrimgar, que se diz rei da serra. O trono dele fica a oeste, no alto, além do acampamento.',
+      'Ele bate e corre como um troll, espalha lascas de gelo em volta e chama os lobos quando sangra. Vá descansado.'] },
+  { t: 'boss', name: 'O Rei da Serra', lvl: 10, unique: 'rei', at: [7, 6], giver: 'orin',
+    text: 'Derrote Hrimgar no trono de gelo, a oeste da torre, além do acampamento.',
+    reward: { xp: 300 },
+    wait: 'O trono fica a oeste, no alto, depois do acampamento da Hilda. Descanse no marco antes de subir.' },
+
+  { id: 'final', t: 'talk', npc: 'ysolde', name: 'As últimas brasas', text: 'Hrimgar caiu. Leve a notícia à Anciã Ysolde, na vila.',
+    reward: { gold: 300, item: ['arma', 3, 3, 3] },
+    say: ['O pântano respira e a serra se calou. Agora sim, viajante: não sobrou brasa acesa em Aldervane.',
+      'Esta lâmina dormiu sob a praça desde antes da fortaleza. Ela esperava alguém que subisse a estrada inteira, degrau por degrau. É sua.'] },
+  { id: 'fim', t: 'end', text: 'Aldervane está em paz. Explore à vontade.' }
 ];
 
 // O que cada um diz fora da sua vez: antes (early) e depois (after) da parte dele na trilha
@@ -418,6 +575,22 @@ const NPC_LINES = {
   aldric: {
     early: ['Vivo… e apressado. Ainda não é a hora de falarmos.'],
     after: ['Está feito. Posso enfim largar o posto. Obrigado, viajante.']
+  },
+  nilo: {
+    early: ['Daqui para dentro é pântano, e o lodo anda sozinho. Volte depois de acertar as contas com o Barão: isto não é serviço para aprendiz.'],
+    after: ['O remo voltou a entrar na água sem grudar. Se as brumas fecharem de novo, eu aviso.']
+  },
+  dalva: {
+    early: ['Chá de raiz-de-bruma para quem tem pressa: nenhum. Fale antes com o Nilo, no cais.'],
+    after: ['As ervas voltaram a crescer do lado certo. Leve um ramo para a subida da serra.']
+  },
+  hilda: {
+    early: ['A serra não é passeio. Limpe primeiro o que a Anciã pediu lá embaixo e depois suba.'],
+    after: ['Meus batedores voltaram a subir a encosta. A serra deve isso a você.']
+  },
+  orin: {
+    early: ['Quem sobe sem a palavra da Capitã Hilda não passa desta torre. Desça e fale com ela.'],
+    after: ['Trinta invernos de vigia, e este é o primeiro em que eu durmo a noite inteira.']
   },
   bento: 'Aço bom não se faz com pressa. O que vai ser?'
 };

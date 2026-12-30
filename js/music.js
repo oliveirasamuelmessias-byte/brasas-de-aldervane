@@ -134,6 +134,61 @@ const TRACKS = {
     order: [['A', 'chant'], ['A'], ['B']]
   },
 
+  // Pântano das Brumas: rabeca arrastada sobre harpa em sol menor, com um bordão por baixo
+  pantano: {
+    name: 'Brumas do Pântano', spm: 132, rev: 0.44,
+    voices: {
+      mel: { ins: 'bow', vol: 0.05 }, harp: { ins: 'harp', vol: 0.11 },
+      drum: { ins: 'drum', vol: 0.1 }, war: { ins: 'drum', vol: 0.11, comb: true }
+    },
+    drone: { notes: ['g2', 'd3'], vol: 0.02, lp: 320 },
+    fig: {
+      harp: {
+        Gm: 'g2 d3 g3 bb3 d4 bb3 g3 d3', F: 'f2 c3 f3 a3 c4 a3 f3 c3', Bb: 'bb2 f3 bb3 d4 f4 d4 bb3 f3', Cm: 'c3 g3 c4 eb4 g4 eb4 c4 g3',
+        D: 'd2 a2 d3 f#3 a3 f#3 d3 a2', Eb: 'eb2 bb2 eb3 g3 bb3 g3 eb3 bb2'
+      },
+      drum: { p: 'B . . . T . . .' }, war: { w: 'B s T s B B T s' }
+    },
+    parts: {
+      A: {
+        mel: 'g4:4 bb4:2 a4:2 | g4:6 d4:2 | f4:4 g4:2 a4:2 | bb4:8 | c5:4 bb4:2 a4:2 | g4:4 f#4:4 | g4:2 a4:2 bb4:2 a4:2 | g4:8',
+        harp: 'Gm Gm F Bb Cm D Gm Gm', drum: 'p p p p p p p p', war: 'w w w w w w w w'
+      },
+      B: {
+        mel: 'd5:4 c5:2 bb4:2 | a4:6 f4:2 | bb4:4 a4:2 g4:2 | f#4:8 | g4:2 bb4:2 d5:4 | eb5:4 d5:2 c5:2 | bb4:2 a4:2 g4:2 f#4:2 | g4:8',
+        harp: 'Gm F Eb D Gm Cm D Gm', drum: 'p p p p p p p p', war: 'w w w w w w w w'
+      }
+    },
+    order: [['A', 'mel'], ['A'], ['B'], ['A'], ['B']]
+  },
+
+  // Serra do Vigia: flauta fria em mi menor, alaúde em arpejos e uma rabeca longa por baixo
+  serra: {
+    name: 'Vento da Serra', spm: 176, rev: 0.32,
+    voices: {
+      mel: { ins: 'flute', vol: 0.072 }, low: { ins: 'bow', vol: 0.034 }, lute: { ins: 'lute', vol: 0.13 },
+      drum: { ins: 'drum', vol: 0.12 }, war: { ins: 'drum', vol: 0.12, comb: true }
+    },
+    fig: {
+      lute: {
+        Em: 'e2 b2 e3 g3 b3 g3 e3 b2', G: 'g2 d3 g3 b3 d4 b3 g3 d3', A: 'a2 e3 a3 c#4 e4 c#4 a3 e3', Bm: 'b2 f#3 b3 d4 f#4 d4 b3 f#3',
+        C: 'c3 g3 c4 e4 g4 e4 c4 g3', Am: 'a2 e3 a3 c4 e4 c4 a3 e3', B: 'b2 f#3 b3 d#4 f#4 d#4 b3 f#3'
+      },
+      drum: { p: 'D . T . D D T .' }, war: { w: 'B s T s B B T T' }
+    },
+    parts: {
+      A: {
+        mel: 'b4:3 e5 d5:2 b4:2 | a4:4 f#4:2 a4:2 | g4:2 a4:2 b4:2 d5:2 | e5:6 -:2 | g5:3 f#5 e5:2 d5:2 | b4:2 d5:2 e5:2 c#5:2 | d5:3 b4 a4:2 f#4:2 | e4:6 -:2',
+        low: 'e3:16 g3:16 e3:8 a3:8 b3:8 e3:8', lute: 'Em Em G Em Em A Bm Em', drum: 'p p p p p p p p', war: 'w w w w w w w w'
+      },
+      B: {
+        mel: 'e5:2 g5:2 f#5:2 e5:2 | d5:4 b4:4 | c5:2 e5:2 d5:2 c5:2 | b4:6 -:2 | a4:2 b4:2 c5:2 e5:2 | d5:3 c5 b4:2 g4:2 | f#4:2 a4:2 b4:2 d#5:2 | e5:8',
+        low: 'e3:16 c3:16 a2:8 g3:8 b2:8 e3:8', lute: 'Em G C G Am G B Em', drum: 'p p p p p p p p', war: 'w w w w w w w w'
+      }
+    },
+    order: [['A', 'mel', 'low'], ['A', 'low'], ['B'], ['A'], ['B']]
+  },
+
   // Combate contra chefe: charamela aflita sobre ostinato grave e tambores
   chefe: {
     name: 'Fúria do Carcereiro', spm: 296, rev: 0.14,
@@ -164,6 +219,7 @@ const TRACKS = {
 };
 // O Barão usa o mesmo tema, um tom abaixo e mais apressado
 TRACKS.chefe2 = Object.assign({}, TRACKS.chefe, { name: 'O Barão Sem Túmulo', tr: -2, spm: 308, rev: 0.22 });
+TRACKS.chefe3 = Object.assign({}, TRACKS.chefe, { name: 'O Rei da Serra', tr: 3, spm: 300, rev: 0.28 });
 
 const MUSIC_VOL = 0.75;         // volume geral da trilha (as vozes já estão dosadas para ficar sob os efeitos)
 const NOTE_IX = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
@@ -451,7 +507,7 @@ const Music = {
     if (typeof G === 'undefined' || G.state === 'title') return 'titulo';
     if (typeof UI !== 'undefined' && UI.panel && UI.panel.kind === 'victory') return 'titulo';
     const b = G.bossRef;
-    if (b && !b.dead) return b.type === 'morvath' ? 'chefe2' : 'chefe';
+    if (b && !b.dead) return b.type === 'morvath' ? 'chefe2' : b.type === 'hrim' ? 'chefe3' : 'chefe';
     return TRACKS[G.zone] ? G.zone : 'bosque';
   },
   tick() {

@@ -130,10 +130,52 @@ function chibi(b, o) {   // boneco simples no estilo do kit: rosto escuro, olhos
   b.add(box(0.09, 0.11, 0.04), o.eye, { p: [-0.1, 0.81, 0.25], glow: true }).add(box(0.09, 0.11, 0.04), o.eye, { p: [0.1, 0.81, 0.25], glow: true });
   return b;
 }
+function slimeFig(b, body, shine, eye) {
+  b.add(ico(0.38, 1), body, { s: [1, 0.8, 1], p: [0, 0.29, 0] });
+  b.add(ico(0.1, 0), shine, { p: [-0.12, 0.5, 0.08] });
+  b.add(box(0.26, 0.2, 0.05), '#141128', { p: [0, 0.32, 0.335] });
+  b.add(box(0.07, 0.1, 0.04), eye, { p: [-0.07, 0.33, 0.36], glow: true }).add(box(0.07, 0.1, 0.04), eye, { p: [0.07, 0.33, 0.36], glow: true });
+}
+function wolfFig(b, fur, back, dark, snout, eye) {
+  b.add(box(0.36, 0.32, 0.74), fur, { p: [0, 0.42, -0.04] });
+  b.add(box(0.38, 0.14, 0.4), back, { p: [0, 0.55, 0.14] });
+  b.add(box(0.32, 0.3, 0.3), fur, { p: [0, 0.6, 0.44] });
+  b.add(box(0.17, 0.14, 0.22), snout, { p: [0, 0.53, 0.66] });
+  b.add(box(0.08, 0.06, 0.05), '#141128', { p: [0, 0.57, 0.78] });
+  for (const sx of [-1, 1]) {
+    b.add(cone(0.07, 0.18, 4), dark, { p: [sx * 0.1, 0.83, 0.4] });
+    b.add(box(0.07, 0.06, 0.04), eye, { p: [sx * 0.09, 0.64, 0.6], glow: true });
+    for (const sz of [-0.3, 0.24]) b.add(box(0.1, 0.28, 0.1), dark, { p: [sx * 0.13, 0.14, sz] });
+  }
+  b.add(box(0.1, 0.1, 0.34), back, { p: [0, 0.56, -0.52], r: [0.5, 0, 0] });
+}
+function ogreFig(b, o) {
+  const skin = o.skin;
+  for (const sx of [-1, 1]) {
+    b.add(box(0.32, 0.42, 0.34), o.cloth, { p: [sx * 0.28, 0.21, 0] });
+    b.add(box(0.3, 0.72, 0.32), skin, { p: [sx * 0.8, 1, 0.06] });
+    b.add(box(0.36, 0.2, 0.38), o.cloth, { p: [sx * 0.8, 1.42, 0.04] });
+    b.add(cone(0.08, 0.22, 4), '#ffb943', { p: [sx * 0.8, 1.62, 0.04] });
+    b.add(box(0.1, 0.09, 0.05), o.eye, { p: [sx * 0.12, 1.76, 0.42], glow: true });
+    b.add(cone(0.05, 0.16, 4), '#f6ead0', { p: [sx * 0.15, 1.58, 0.41] });
+  }
+  b.add(ico(0.72, 1), skin, { s: [1, 0.95, 0.85], p: [0, 0.98, 0] });
+  b.add(box(1.02, 0.3, 0.9), o.belt, { p: [0, 0.6, 0] });
+  b.add(box(0.2, 0.2, 0.06), '#ffb943', { p: [0, 0.62, 0.47] });
+  if (o.key) b.add(box(0.07, 0.24, 0.05), '#ffb943', { p: [0.34, 0.5, 0.48], glow: true });      // a chave no cinto
+  b.add(box(0.58, 0.48, 0.52), skin, { p: [0, 1.74, 0.12] });
+  b.add(box(0.46, 0.24, 0.05), '#141128', { p: [0, 1.76, 0.39] });
+  b.model('Machado', { s: 2.1, p: [-0.84, 0.35, 0.32], r: AXE_R });
+}
 const FIGS = {
   Cavaleiro: { h: 1.33, c: 0.6, blob: 0.42, make: b => b.model('Cavaleiro', { s: HS }) },
   Mago: { h: 1.47, c: 0.6, blob: 0.42, make: b => b.model('Mago', { s: HS }) },
   Arqueiro: { h: 1.2, c: 0.6, blob: 0.4, make: b => b.model('Arqueiro', { s: HS, glow: glowArq }) },
+  Barbaro: { h: 1.28, c: 0.6, blob: 0.44, make: b => b.model('Barbaro', { s: HS }) },
+  Cleriga: { h: 1.34, c: 0.6, blob: 0.42, make: b => b.model('Cleriga', { s: HS }) },
+  Ladino: { h: 1.2, c: 0.6, blob: 0.4, make: b => b.model('Ladino', { s: HS }) },
+  Druida: { h: 1.39, c: 0.6, blob: 0.42, make: b => b.model('Druida', { s: HS }) },
+  Necromante: { h: 1.26, c: 0.6, blob: 0.42, make: b => b.model('Necromante', { s: HS, glow: m => m === 'c47bff' }) },
   ysolde: { h: 1.47, c: 0.6, blob: 0.42, make: b => b.model('Mago', { s: HS, recolor: { '773cc4': '#eadfc6', 'ffb943': '#14768f', 'bd2042': '#158562' } }) },
   tome: { h: 1.33, c: 0.6, blob: 0.42, make: b => b.model('Cavaleiro', { s: HS, recolor: { '14768f': '#bd2042', 'bd2042': '#14768f' } }) },
   ravi: { h: 1.2, c: 0.6, blob: 0.4, make: b => b.model('Arqueiro', { s: HS, glow: glowArq, recolor: { '158562': '#14768f', 'bd2042': '#f6ead0' } }) },
@@ -157,29 +199,17 @@ const FIGS = {
       b.model('Machado', { s: 0.8, p: [-0.4, 0.2, 0.12], r: AXE_R });
     }
   },
-  gosma: {
-    h: 0.62, c: 0.28, blob: 0.4, make: b => {
-      b.add(ico(0.38, 1), '#8a4fe0', { s: [1, 0.8, 1], p: [0, 0.29, 0] });
-      b.add(ico(0.1, 0), '#c9a8ff', { p: [-0.12, 0.5, 0.08] });
-      b.add(box(0.26, 0.2, 0.05), '#141128', { p: [0, 0.32, 0.335] });
-      b.add(box(0.07, 0.1, 0.04), '#45ffdc', { p: [-0.07, 0.33, 0.36], glow: true }).add(box(0.07, 0.1, 0.04), '#45ffdc', { p: [0.07, 0.33, 0.36], glow: true });
+  gosma: { h: 0.62, c: 0.28, blob: 0.4, make: b => slimeFig(b, '#8a4fe0', '#c9a8ff', '#45ffdc') },
+  lodo: { h: 0.62, c: 0.28, blob: 0.44, s: 1.12, make: b => slimeFig(b, '#5f9a2e', '#c5ef8f', '#ffe08a') },
+  maelodo: {
+    h: 0.66, c: 0.28, blob: 0.44, s: 3.1, make: b => {
+      slimeFig(b, '#4a7f2a', '#93d349', '#ffb943');
+      for (const [x, y, z, r] of [[-0.2, 0.56, -0.1, 0.1], [0.14, 0.6, -0.04, 0.08], [0.02, 0.62, 0.12, 0.06], [-0.3, 0.3, 0.18, 0.07], [0.31, 0.36, 0.06, 0.08]]) b.add(ico(r, 0), '#c5ef8f', { p: [x, y, z] });   // bolhas
+      b.add(box(0.05, 0.07, 0.04), '#ffb943', { p: [-0.18, 0.45, 0.33], glow: true }).add(box(0.05, 0.07, 0.04), '#ffb943', { p: [0.18, 0.45, 0.33], glow: true });   // mais um par de olhos
     }
   },
-  lobo: {
-    h: 0.85, c: 0.4, blob: 0.44, make: b => {
-      b.add(box(0.36, 0.32, 0.74), '#6f7896', { p: [0, 0.42, -0.04] });
-      b.add(box(0.38, 0.14, 0.4), '#8f9bb3', { p: [0, 0.55, 0.14] });
-      b.add(box(0.32, 0.3, 0.3), '#6f7896', { p: [0, 0.6, 0.44] });
-      b.add(box(0.17, 0.14, 0.22), '#bbdeef', { p: [0, 0.53, 0.66] });
-      b.add(box(0.08, 0.06, 0.05), '#141128', { p: [0, 0.57, 0.78] });
-      for (const sx of [-1, 1]) {
-        b.add(cone(0.07, 0.18, 4), '#35405b', { p: [sx * 0.1, 0.83, 0.4] });
-        b.add(box(0.07, 0.06, 0.04), '#ffb943', { p: [sx * 0.09, 0.64, 0.6], glow: true });
-        for (const sz of [-0.3, 0.24]) b.add(box(0.1, 0.28, 0.1), '#35405b', { p: [sx * 0.13, 0.14, sz] });
-      }
-      b.add(box(0.1, 0.1, 0.34), '#8f9bb3', { p: [0, 0.56, -0.52], r: [0.5, 0, 0] });
-    }
-  },
+  lobo: { h: 0.85, c: 0.4, blob: 0.44, make: b => wolfFig(b, '#6f7896', '#8f9bb3', '#35405b', '#bbdeef', '#ffb943') },
+  lobon: { h: 0.85, c: 0.4, blob: 0.46, s: 1.1, make: b => wolfFig(b, '#e6eef6', '#ffffff', '#9fb4cc', '#bbdeef', '#45ffdc') },
   goblin: {
     h: 1.15, c: 0.5, blob: 0.38, make: b => {
       chibi(b, { torso: '#a45030', arm: '#86c540', head: '#86c540', eye: '#ff5c8a', leg: '#532939' });
@@ -188,32 +218,44 @@ const FIGS = {
       b.model('Machado', { s: 0.78, p: [-0.4, 0.2, 0.12], r: AXE_R });
     }
   },
+  xama: {
+    h: 1.25, c: 0.5, blob: 0.38, make: b => {
+      chibi(b, { torso: '#2a3a66', arm: '#7fb0c8', head: '#7fb0c8', eye: '#45ffdc', leg: '#35405b', belt: '#bbdeef' });
+      b.add(cone(0.09, 0.32, 4), '#7fb0c8', { p: [-0.42, 0.88, 0], r: [0, 0, Math.PI / 2] }).add(cone(0.09, 0.32, 4), '#7fb0c8', { p: [0.42, 0.88, 0], r: [0, 0, -Math.PI / 2] });
+      for (const [x, c] of [[-0.16, '#e6f6ff'], [0, '#45ffdc'], [0.16, '#e6f6ff']]) b.add(cone(0.06, 0.34, 4), c, { p: [x, 1.2, -0.04], r: [-0.2, 0, x * 1.2] });   // cocar de penas
+      b.add(cyl(0.035, 0.035, 1.05, 5), '#6b4a3a', { p: [-0.42, 0.55, 0.1] });                                   // cajado com lasca de gelo
+      b.add(new THREE.OctahedronGeometry(0.12), '#e6f6ff', { p: [-0.42, 1.16, 0.1], s: [0.8, 1.5, 0.8], glow: true });
+    }
+  },
+  bruxa: { h: 1.47, c: 0.6, blob: 0.42, make: b => b.model('Mago', { s: HS, recolor: { '773cc4': '#35502c', 'ffb943': '#93d349', 'bd2042': '#532939', '45ffdc': '#c5ef8f', 'a45030': '#2c3a26', '35405b': '#241c33' } }) },
+  nilo: {
+    h: 1.2, c: 0.5, blob: 0.4, make: b => {
+      chibi(b, { torso: '#14768f', arm: '#cf753b', head: '#cf753b', eye: '#ffe08a', leg: '#35405b', belt: '#532939' });
+      b.add(cone(0.52, 0.26, 8), '#e3c27a', { p: [0, 1.13, 0] });                                                // chapéu de palha
+      b.add(cyl(0.03, 0.03, 1.5, 5), '#a45030', { p: [0.42, 0.72, 0.1] }).add(box(0.16, 0.4, 0.04), '#cf753b', { p: [0.42, 1.42, 0.1] });   // remo
+    }
+  },
+  dalva: { h: 1.39, c: 0.6, blob: 0.42, make: b => b.model('Druida', { s: HS, recolor: { '158562': '#8a4f2a', '93d349': '#ffb943', 'cf753b': '#f6ead0', 'a45030': '#6b4a3a' } }) },
+  hilda: { h: 1.28, c: 0.6, blob: 0.44, make: b => b.model('Barbaro', { s: HS, recolor: { 'bd2042': '#14768f', 'ffe7b8': '#e6eef6', 'a45030': '#35405b' } }) },
+  orin: { h: 1.2, c: 0.6, blob: 0.4, make: b => b.model('Arqueiro', { s: HS, glow: glowArq, recolor: { '158562': '#9aa3bd', 'bd2042': '#e6eef6', 'a45030': '#6f7896', 'cf753b': '#8f9bb3' } }) },
   sombrio: { h: 1.2, c: 0.6, blob: 0.4, make: b => b.model('Arqueiro', { s: HS, glow: glowArq, recolor: { '158562': '#4a3470', 'ffb943': '#ff5c8a', 'a45030': '#35405b', 'cf753b': '#532939', 'bd2042': '#773cc4', '532939': '#241c33' } }) },
   caido: { h: 1.33, c: 0.6, blob: 0.42, make: b => b.model('Cavaleiro', { s: HS, recolor: { '14768f': '#3b2f55', 'bbdeef': '#7d86a6', 'ffb943': '#9aa3bd', 'bd2042': '#4a3470', '45ffdc': '#ff4a5e', 'a45030': '#35405b', '532939': '#241c33' } }) },
   aparicao: { h: 1.5, c: 0.6, blob: 0.36, alpha: 0.8, hover: 0.16, make: b => b.model('Mago', { s: HS, recolor: { '773cc4': '#4f9fd0', 'ffb943': '#bbdeef', '532939': '#35405b', 'a45030': '#35405b', '45ffdc': '#e8ffff', 'bd2042': '#14768f', '35405b': '#2a5d7a' } }) },
-  ogro: {
-    h: 2.15, c: 1, blob: 0.9, make: b => {
-      const skin = '#5fae6a';
-      for (const sx of [-1, 1]) {
-        b.add(box(0.32, 0.42, 0.34), '#35405b', { p: [sx * 0.28, 0.21, 0] });
-        b.add(box(0.3, 0.72, 0.32), skin, { p: [sx * 0.8, 1, 0.06] });
-        b.add(box(0.36, 0.2, 0.38), '#35405b', { p: [sx * 0.8, 1.42, 0.04] });
-        b.add(cone(0.08, 0.22, 4), '#ffb943', { p: [sx * 0.8, 1.62, 0.04] });
-        b.add(box(0.1, 0.09, 0.05), '#ffb943', { p: [sx * 0.12, 1.76, 0.42], glow: true });
-        b.add(cone(0.05, 0.16, 4), '#f6ead0', { p: [sx * 0.15, 1.58, 0.41] });
-      }
-      b.add(ico(0.72, 1), skin, { s: [1, 0.95, 0.85], p: [0, 0.98, 0] });
-      b.add(box(1.02, 0.3, 0.9), '#532939', { p: [0, 0.6, 0] });
-      b.add(box(0.2, 0.2, 0.06), '#ffb943', { p: [0, 0.62, 0.47] });
-      b.add(box(0.07, 0.24, 0.05), '#ffb943', { p: [0.34, 0.5, 0.48], glow: true });      // a chave no cinto
-      b.add(box(0.58, 0.48, 0.52), skin, { p: [0, 1.74, 0.12] });
-      b.add(box(0.46, 0.24, 0.05), '#141128', { p: [0, 1.76, 0.39] });
-      b.model('Machado', { s: 2.1, p: [-0.84, 0.35, 0.32], r: AXE_R });
+  ogro: { h: 2.15, c: 1, blob: 0.9, make: b => ogreFig(b, { skin: '#5fae6a', cloth: '#35405b', belt: '#532939', eye: '#ffb943', key: true }) },
+  troll: { h: 2.15, c: 1, blob: 0.9, s: 0.86, make: b => ogreFig(b, { skin: '#dfe9f3', cloth: '#6f86a8', belt: '#4a5d7c', eye: '#45ffdc' }) },
+  hrim: {
+    h: 2.4, c: 1, blob: 0.9, s: 1.16, make: b => {
+      ogreFig(b, { skin: '#9fc3e6', cloth: '#2a3a66', belt: '#532939', eye: '#ff5c8a' });
+      b.add(cyl(0.3, 0.3, 0.12, 6), '#ffb943', { p: [0, 2.02, 0.12] });                                         // coroa
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; b.add(cone(0.07, 0.24, 4), '#ffb943', { p: [Math.cos(a) * 0.27, 2.16, 0.12 + Math.sin(a) * 0.27] }); }
+      for (const sx of [-1, 1]) b.add(cone(0.1, 0.42, 5), '#e6f6ff', { p: [sx * 0.8, 1.72, 0.04], glow: true });   // ombreiras de gelo
     }
   },
   morvath: { h: 2.55, c: 1.1, blob: 0.75, hover: 0.1, make: b => b.model('Mago', { s: HS * 1.7, recolor: { '773cc4': '#7a1f3d', 'ffb943': '#ffb943', '532939': '#2a1626', 'a45030': '#35405b', '45ffdc': '#ff8a3c', 'bd2042': '#141128', '35405b': '#241c33' } }) }
 };
-const ENEMY_FIG = { gosma: 'gosma', lobo: 'lobo', goblin: 'goblin', arqueiro: 'sombrio', esqueleto: 'caido', aparicao: 'aparicao', ogro: 'ogro', morvath: 'morvath' };
+const ENEMY_FIG = { gosma: 'gosma', lobo: 'lobo', goblin: 'goblin', arqueiro: 'sombrio', esqueleto: 'caido', aparicao: 'aparicao', ogro: 'ogro', morvath: 'morvath',
+  lodo: 'lodo', bruxa: 'bruxa', maelodo: 'maelodo', lobon: 'lobon', xama: 'xama', troll: 'troll', hrim: 'hrim' };
+const figH = f => (f.def.h + (f.def.hover || 0)) * (f.def.s || 1);   // altura do boneco, para etiquetas e barras
 const geoCache = {};
 function figGeo(key) { if (!geoCache[key]) { const b = new Builder(); FIGS[key].make(b); geoCache[key] = b.build(); } return geoCache[key]; }
 function propGeo(key, make) { if (!geoCache[key]) { const b = new Builder(); make(b); geoCache[key] = b.build(); } return geoCache[key]; }
@@ -229,7 +271,7 @@ function makeFig(key, o = {}) {
   const def = FIGS[key], geo = figGeo(key);
   const root = new THREE.Group(), tilt = new THREE.Group(), spin = new THREE.Group(), core = new THREE.Group();
   spin.position.y = def.c; core.position.y = -def.c;
-  root.add(tilt); tilt.add(spin); spin.add(core); root.scale.setScalar(FIG_S);
+  root.add(tilt); tilt.add(spin); spin.add(core); root.scale.setScalar(FIG_S * (def.s || 1));
   const mat = matBody.clone();
   const body = new THREE.Mesh(geo.body, mat); body.castShadow = true; core.add(body);
   let glow = null; if (geo.glow) { glow = new THREE.Mesh(geo.glow, matGlow); core.add(glow); }
@@ -241,7 +283,7 @@ function makeFig(key, o = {}) {
     f.sil = new THREE.Mesh(geo.body, matSil); f.sil.renderOrder = 6; core.add(f.sil);
   }
   if (o.bar) {
-    f.bar = new THREE.Group(); f.bar.position.y = def.h + 0.3;
+    f.bar = new THREE.Group(); f.bar.position.y = def.h + 0.3 / (def.s || 1); f.bar.scale.setScalar(1 / (def.s || 1));
     const bg = new THREE.Sprite(barBg), fg = new THREE.Sprite(barFg);
     bg.scale.set(0.9, 0.11, 1); bg.renderOrder = 20; fg.renderOrder = 21; f.bar.add(bg, fg); f.barFg = fg;
     root.add(f.bar);
@@ -260,13 +302,17 @@ function setInst(mesh, i, x, y, z, ry, sx, sy, sz) {
   _e.set(0, ry, 0); _q.setFromEuler(_e); _p.set(x, y, z); _s.set(sx, sy, sz);
   mesh.setMatrixAt(i, _m.compose(_p, _q, _s));
 }
+const FRAME = { pantano: '#2a4f3d', serra: '#c2d2e2' };   // chão da mata nos biomas do segundo capítulo
 function buildGround(parent) {
   const W = MAP_W, H = MAP_H, tc = new Array(W * H), nat = new Uint8Array(W * H);
   for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
     const i = tIdx(tx, ty), g = World.ground[i], v = hash2(tx * 3 + 1, ty * 7 + 2) < 0.5;
     let c;
+    const bi = biomeAt(tx, ty);
     if (g === G_GRASS) { c = v ? '#5cb86a' : '#50a962'; nat[i] = 1; }
-    else if (g === G_FOREST) { c = v ? '#2c7455' : '#276a4e'; nat[i] = 1; }
+    else if (g === G_MUD) { c = v ? '#6a7350' : '#5f6a4b'; nat[i] = 1; }
+    else if (g === G_SNOW) { c = v ? '#eef4fa' : '#e2ebf4'; nat[i] = 1; }
+    else if (g === G_FOREST) { c = bi === 'pantano' ? (v ? '#2a4f3d' : '#264838') : bi === 'serra' ? (v ? '#c2d2e2' : '#b6c8da') : (v ? '#2c7455' : '#276a4e'); nat[i] = 1; }
     else if (g === G_DIRT) { c = v ? '#d8a469' : '#cb975d'; nat[i] = 1; }
     else if (g === G_WATER) { c = '#bda06c'; nat[i] = 1; }
     else if (g === G_BRIDGE) c = (ty & 1) ? '#b3643a' : '#a45030';
@@ -280,7 +326,7 @@ function buildGround(parent) {
     let r = 0, g = 0, b = 0, n = 0;
     for (let oy = -1; oy <= 0; oy++) for (let ox = -1; ox <= 0; ox++) {
       const tx = cx + ox, ty = cy + oy;
-      const c = inMap(tx, ty) ? (nat[tIdx(tx, ty)] ? tc[tIdx(tx, ty)] : null) : col('#2c7455');
+      const c = inMap(tx, ty) ? (nat[tIdx(tx, ty)] ? tc[tIdx(tx, ty)] : null) : col(FRAME[biomeAt(clamp(tx, 0, W - 1), clamp(ty, 0, H - 1))] || '#2c7455');
       if (c) { r += c.r; g += c.g; b += c.b; n++; }
     }
     const k = (cy * CW + cx) * 3; if (n) { cc[k] = r / n; cc[k + 1] = g / n; cc[k + 2] = b / n; }
@@ -294,8 +340,10 @@ function buildGround(parent) {
     if (nat[i]) for (const [ox, oy] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) { const k = ((ty + oy) * CW + tx + ox) * 3; cl.push(cc[k], cc[k + 1], cc[k + 2]); }
     else for (let v = 0; v < 6; v++) cl.push(tc[i].r, tc[i].g, tc[i].b);
   }
-  const fc = col('#2c7455'), M = 60;   // moldura de floresta em volta do mapa
-  for (const [x0, z0, x1, z1] of [[-M, -M, W + M, 0], [-M, H, W + M, H + M], [-M, 0, 0, H], [W, 0, W + M, H]]) { quad(x0, z0, x1, z1, 0); for (let v = 0; v < 6; v++) cl.push(fc.r, fc.g, fc.b); }
+  const M = 60;   // moldura de mata em volta do mapa, na cor do bioma vizinho (neve ao noroeste, pântano ao sudoeste)
+  for (const [x0, z0, x1, z1, k] of [[-M, -M, 36, 0, 'serra'], [36, -M, W + M, 0], [-M, H, 59, H + M, 'pantano'], [59, H, W + M, H + M], [-M, 0, 0, 20, 'serra'], [-M, 20, 0, 44], [-M, 44, 0, H, 'pantano'], [W, 0, W + M, H]]) {
+    const fc = col(FRAME[k] || '#2c7455'); quad(x0, z0, x1, z1, 0); for (let v = 0; v < 6; v++) cl.push(fc.r, fc.g, fc.b);
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
@@ -328,7 +376,11 @@ let water = null;
 
 function buildScenery(parent) {
   const CH = 16, chunks = new Map();
-  const chunk = (tx, ty) => { const k = Math.floor((tx + 32) / CH) + ':' + Math.floor((ty + 32) / CH); let c = chunks.get(k); if (!c) { c = { trees: [], bushes: [] }; chunks.set(k, c); } return c; };
+  const chunk = (tx, ty) => {   // um grupo por pedaço do mapa e por bioma: cada bioma tem a sua árvore
+    const bi = biomeAt(clamp(tx, 0, MAP_W - 1), clamp(ty, 0, MAP_H - 1)) || '';
+    const k = Math.floor((tx + 32) / CH) + ':' + Math.floor((ty + 32) / CH) + bi; let c = chunks.get(k);
+    if (!c) { c = { trees: [], bushes: [], bi }; chunks.set(k, c); } return c;
+  };
   const walls = [], rocks = [], pillars = [], flowers = [], rails = [];
   for (let ty = -7; ty < MAP_H + 7; ty++) for (let tx = -7; tx < MAP_W + 7; tx++) {
     const h = hash2(tx * 13 + 5, ty * 17 + 3), h2 = hash2(tx * 7 + 3, ty * 11 + 9);
@@ -350,7 +402,22 @@ function buildScenery(parent) {
     .add(new THREE.ConeGeometry(0.48, 0.8, 6, 1, true), '#2b9468', { p: [0, 1.46, 0] })
     .add(new THREE.ConeGeometry(0.3, 0.58, 6, 1, true), '#3aa876', { p: [0, 1.94, 0] }).build().body;
   const bushGeo = new Builder().add(ico(0.5, 0), '#2b9468', { s: [1, 0.62, 1], p: [0, 0.27, 0] }).add(ico(0.28, 0), '#3aa876', { p: [0.2, 0.42, 0.12] }).build().body;
-  for (const c of chunks.values()) for (const [list, geo] of [[c.trees, treeGeo], [c.bushes, bushGeo]]) {
+  // pântano: copa baixa e caída, cor de musgo · serra: pinheiro com neve nos galhos
+  const swampTree = new Builder()
+    .add(cyl(0.09, 0.17, 0.9, 5, true), '#4a3b34', { p: [0, 0.45, 0] })
+    .add(new THREE.ConeGeometry(0.74, 0.7, 6, 1, true), '#3d5a34', { p: [0, 1.05, 0] })
+    .add(new THREE.ConeGeometry(0.5, 0.6, 6, 1, true), '#4f6f3c', { p: [0, 1.45, 0] })
+    .add(box(0.05, 0.5, 0.05), '#6f8a4a', { p: [0.42, 0.72, 0.1] }).add(box(0.05, 0.4, 0.05), '#6f8a4a', { p: [-0.36, 0.78, -0.2] }).build().body;
+  const swampBush = new Builder().add(ico(0.5, 0), '#3d5a34', { s: [1, 0.5, 1], p: [0, 0.22, 0] }).add(box(0.05, 0.6, 0.05), '#6f8a4a', { p: [0.2, 0.4, 0.1] }).add(box(0.05, 0.5, 0.05), '#6f8a4a', { p: [-0.18, 0.35, -0.1] }).build().body;
+  const snowTree = new Builder()
+    .add(cyl(0.1, 0.15, 0.55, 5, true), '#5a4438', { p: [0, 0.27, 0] })
+    .add(new THREE.ConeGeometry(0.64, 0.95, 6, 1, true), '#2c6a5e', { p: [0, 0.97, 0] })
+    .add(new THREE.ConeGeometry(0.5, 0.42, 6, 1, true), '#f2f7fc', { p: [0, 1.36, 0] })
+    .add(new THREE.ConeGeometry(0.46, 0.8, 6, 1, true), '#34786a', { p: [0, 1.52, 0] })
+    .add(new THREE.ConeGeometry(0.3, 0.6, 6, 1, true), '#f2f7fc', { p: [0, 1.98, 0] }).build().body;
+  const snowBush = new Builder().add(ico(0.5, 0), '#e6eef6', { s: [1, 0.55, 1], p: [0, 0.24, 0] }).add(ico(0.26, 0), '#34786a', { p: [0.2, 0.34, 0.12] }).build().body;
+  const GEO = { '': [treeGeo, bushGeo], pantano: [swampTree, swampBush], serra: [snowTree, snowBush] };
+  for (const c of chunks.values()) for (const [list, geo] of [[c.trees, GEO[c.bi][0]], [c.bushes, GEO[c.bi][1]]]) {
     if (!list.length) continue;
     const m = new THREE.InstancedMesh(geo, matBody, list.length);
     list.forEach(([tx, ty, s, h, h2], i) => {
@@ -378,7 +445,7 @@ function buildScenery(parent) {
   const rm = new THREE.InstancedMesh(rg, matBody, rocks.length);
   rocks.forEach(([tx, ty, h, h2, g], i) => {
     setInst(rm, i, tx + 0.5, 0, ty + 0.5, h * 6.28, 0.85 + h2 * 0.3, 0.8 + h * 0.5, 0.85 + h * 0.3);
-    rm.setColorAt(i, _c.set(g === G_STONE ? '#8f9bb7' : '#6f7896'));
+    rm.setColorAt(i, _c.set(g === G_STONE ? '#8f9bb7' : g === G_SNOW ? '#c9d6e6' : g === G_MUD ? '#5d6a58' : '#6f7896'));
   });
   rm.castShadow = true; rm.receiveShadow = true; rm.computeBoundingSphere(); parent.add(rm);
   const pg = new Builder().add(box(0.8, 0.2, 0.8), '#ffffff', { p: [0, 0.1, 0] }).add(cyl(0.27, 0.31, 1.3, 8), '#ffffff', { p: [0, 0.85, 0] }).add(box(0.78, 0.18, 0.78), '#ffffff', { p: [0, 1.59, 0] }).build().body;
@@ -504,7 +571,12 @@ function buildDynamics() {
     pierce: new Builder().add(box(0.95, 0.07, 0.07), '#45ffdc', { glow: true }).add(cone(0.12, 0.3, 4), '#e8ffff', { r: [0, 0, -Math.PI / 2], p: [0.6, 0, 0], glow: true }).build(),
     bolt: new Builder().add(new THREE.OctahedronGeometry(0.17), '#b48cff', { glow: true }).add(new THREE.OctahedronGeometry(0.09), '#f0e6ff', { glow: true, p: [0.06, 0, 0] }).build(),
     fire: new Builder().add(ico(0.22, 0), '#ff8a2c', { glow: true }).add(ico(0.12, 0), '#ffe08a', { glow: true, p: [0.08, 0, 0] }).build(),
-    shard: new Builder().add(new THREE.OctahedronGeometry(0.16), '#b8c6f0', { glow: true, s: [1.9, 0.8, 0.8] }).build()
+    shard: new Builder().add(new THREE.OctahedronGeometry(0.16), '#b8c6f0', { glow: true, s: [1.9, 0.8, 0.8] }).build(),
+    holy: new Builder().add(ico(0.16, 0), '#ffe08a', { glow: true }).add(box(0.5, 0.05, 0.05), '#fff9ed', { glow: true }).add(box(0.05, 0.3, 0.05), '#fff9ed', { glow: true }).build(),
+    thorn: new Builder().add(cone(0.07, 0.5, 5), '#93d349', { r: [0, 0, -Math.PI / 2], glow: true }).add(box(0.16, 0.03, 0.14), '#158562', { p: [-0.2, 0, 0] }).build(),
+    shade: new Builder().add(new THREE.OctahedronGeometry(0.18), '#773cc4', { glow: true }).add(new THREE.OctahedronGeometry(0.1), '#c47bff', { glow: true, p: [0.07, 0, 0] }).build(),
+    dagger: new Builder().add(box(0.34, 0.03, 0.08), '#bbdeef').add(box(0.12, 0.05, 0.05), '#532939', { p: [-0.22, 0, 0] }).build(),
+    glob: new Builder().add(ico(0.2, 1), '#93d349', { glow: true, s: [1.25, 0.9, 0.9] }).add(ico(0.09, 0), '#c5ef8f', { glow: true, p: [-0.2, 0.05, 0.04] }).build()
   };
   for (const k in shots) pools['shot_' + k] = new Pool(() => propMesh(shots[k], false));
   const gear = {
@@ -536,7 +608,7 @@ function buildDynamics() {
   }
   const bandG = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0);
   pools.band = new Pool(() => { const g = new THREE.Group(), a = new THREE.Mesh(bandG, mA), b = new THREE.Mesh(bandG, mB); a.position.y = 0.03; b.position.y = 0.04; g.add(a, b); g.userData = { a, b }; return g; });
-  objs.hazMats = { mA, mB, mE, aA, aB, aE };
+  objs.hazMats = { mA, mB, mE, aA, aB, aE, tA: decalMat('#93d349', 0.22), tB: decalMat('#93d349', 0.38), tE: decalMat('#c5ef8f', 0.85) };
   // marcador de interação, seta de mira e rastro da espada
   marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), new THREE.MeshBasicMaterial({ color: '#45ffdc' })); marker.scale.set(1, 1.6, 1); scene.add(marker);
   const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.Float32BufferAttribute([1.02, 0, 0, 0.76, 0, -0.15, 0.76, 0, 0.15], 3));
@@ -559,6 +631,8 @@ function syncHero(dt, t, show) {
     hero.root.visible = show; aimArrow.visible = false; slash.visible = false; spinRing.visible = false;
     if (show) {
       poseHero(P, hero, dt, t, slash, spinRing);
+      const hid = P.hideT > 0 && !P.dead;   // Sumiço do Ladino: o próprio jogador se vê desbotado
+      hero.mat.transparent = hid; hero.mat.opacity = hid ? 0.4 : 1; hero.mat.depthWrite = !hid;
       if (G.state === 'play' && !P.dead) { aimArrow.visible = true; aimArrow.position.set(P.x * U, 0.04, P.y * U); aimArrow.rotation.y = -P.aim; }
     }
   }
@@ -572,7 +646,7 @@ function syncHero(dt, t, show) {
     mate.root.visible = showM; slash2.visible = false; spinRing2.visible = false;
     if (showM) {
       poseHero(M, mate, dt, t, slash2, spinRing2);
-      const ghost = !M.dead && (M.away || M.busy);   // fora do jogo ou com um painel aberto: aparece desbotado
+      const ghost = !M.dead && (M.away || M.busy || M.hide);   // fora do jogo, com um painel aberto ou no Sumiço: aparece desbotado
       mate.mat.transparent = ghost; mate.mat.opacity = ghost ? 0.45 : 1; mate.mat.depthWrite = !ghost;
     }
   }
@@ -617,13 +691,14 @@ function poseHero(H, h, dt, t, slash, spinRing) {
   tl.rotation.y = h.twist;
   h.face = angTo(h.face, face, 1 - Math.exp(-20 * dt));
   h.root.rotation.y = Math.PI / 2 - h.face;
-  h.mat.emissive.setRGB(H.hurtT > 0 ? 0.8 : 0, H.hurtT > 0 ? 0.1 : 0, H.hurtT > 0 ? 0.2 : 0);
+  const rage = H.rageT > 0 && !H.dead ? 0.22 + Math.sin(t * 14) * 0.1 : 0;   // Fúria do Bárbaro: o herói pulsa em vermelho
+  h.mat.emissive.setRGB(H.hurtT > 0 ? 0.8 : rage, H.hurtT > 0 ? 0.1 : 0, H.hurtT > 0 ? 0.2 : rage * 0.15);
   const blink = !H.dead && H.inv > 0 && H.dashT <= 0 && H.hurtT <= 0 && Math.floor(t * 14) % 2 === 0;
   h.body.visible = !blink; h.sil.visible = !blink; if (h.glow) h.glow.visible = !blink;
 }
 
 /* ---------- inimigos ---------- */
-const FACE_ANG = { windup: 1, lunge: 1, slamWind: 1, chargeWind: 1, charge: 1, sweepWind: 1 };
+const FACE_ANG = { windup: 1, lunge: 1, slamWind: 1, chargeWind: 1, charge: 1, sweepWind: 1, spitWind: 1, leapWind: 1, leap: 1 };
 function animEnemy(e, f, dt, t) {
   const d = e.def, st = e.state, tl = f.tilt, sp = f.spin, hover = f.def.hover || 0;
   tl.rotation.set(0, 0, 0); tl.position.set(0, hover ? hover + Math.sin(t * 2.2 + e.id) * 0.06 : 0, 0); tl.scale.set(1, 1, 1); sp.rotation.set(0, 0, 0);
@@ -662,8 +737,18 @@ function animEnemy(e, f, dt, t) {
       if (st === 'windup') tl.rotation.x = -0.14;
       if (e.strikeT > 0) tl.rotation.x = -0.3 * e.strikeT / 0.15;
       break;
+    case 'brood':   // Mãe do Lodo: agacha antes do salto, estica no ar, incha para cuspir
+      if (st === 'leapWind') { const k = clamp(1 - e.t / 0.6, 0, 1); tl.scale.set(1 + 0.24 * k, 1 - 0.34 * k, 1 + 0.24 * k); }
+      else if (st === 'leap') { const s = Math.sin(clamp(1 - e.t / 0.55, 0, 1) * Math.PI); tl.position.y = s * 0.62; tl.scale.set(1 - 0.12 * s, 1 + 0.22 * s, 1 - 0.12 * s); }
+      else if (st === 'spitWind') { const k = clamp(1 - e.t / 0.55, 0, 1); tl.scale.set(1 - 0.08 * k, 1 + 0.18 * k, 1 - 0.08 * k); tl.rotation.x = -0.22 * k; }
+      else { const q = Math.sin(t * 4 + e.id) * 0.05; tl.scale.set(1 + q, 1 - q, 1 + q); }
+      if (e.strikeT > 0) { const q = e.strikeT / 0.25; tl.scale.set(1 + 0.3 * q, 1 - 0.4 * q, 1 + 0.3 * q); }
+      break;
+    case 'king':
+      if (st === 'shardWind') { const k = clamp(1 - e.t / 0.6, 0, 1); tl.position.y = 0.2 * k; twist = k * 6.28; }
+    // falls through
     case 'ogre':
-      tl.position.y = bob * 0.06; tl.rotation.z = sw * 0.04;
+      tl.position.y += bob * 0.06; tl.rotation.z = sw * 0.04;
       if (st === 'slamWind') { const k = clamp(1 - e.t / 0.85, 0, 1); tl.rotation.x = -0.35 * k; tl.position.y = 0.18 * k; twist = -0.5 * k; }
       else if (st === 'chargeWind') { tl.rotation.z = Math.sin(t * 40) * 0.05; tl.rotation.x = 0.15; }
       else if (st === 'charge') { tl.rotation.x = 0.36; tl.position.y = bob * 0.14; }
@@ -707,6 +792,31 @@ function syncEnemies(dt, t) {
   else bossLight.intensity = 0;
 }
 
+/* ---------- aliados: lobo do Druida e sombra do Necromante (os deste aparelho e os do parceiro) ---------- */
+const allyFigs = new Map(), barAlly = new THREE.SpriteMaterial({ color: '#7fe08f', depthTest: false });
+function syncAllies(dt, t) {
+  const draw = a => {
+    let f = allyFigs.get(a);
+    if (!f) {
+      f = makeFig(ENEMY_FIG[a.type], { bar: true }); f.face = a.ang; f.barFg.material = barAlly;
+      if (a.kind === 'shade') { f.mat.color.set('#7a5cc0'); f.mat.transparent = true; f.mat.opacity = 0.72; f.mat.emissive.set('#2a0f55'); }
+      else { f.mat.color.set('#c8ffd0'); f.mat.emissive.set('#0c3a1c'); }
+      allyFigs.set(a, f); scene.add(f.root);
+    }
+    f.seen = frameN;
+    const tl = f.tilt, hover = f.def.hover || 0, bob = Math.abs(Math.sin(a.walk));
+    f.root.position.set(a.x * U, 0, a.y * U);
+    f.face = angTo(f.face, a.ang, 1 - Math.exp(-14 * dt)); f.root.rotation.y = Math.PI / 2 - f.face;
+    tl.rotation.set(a.strikeT > 0 ? 0.32 * a.strikeT / 0.2 : 0, 0, 0);
+    tl.position.set(0, hover + (a.moving ? bob * 0.08 : 0) + (a.kind === 'shade' ? 0.05 + Math.sin(t * 3 + a.x) * 0.04 : 0), 0);
+    const k = Math.min(1, a.t * 5); tl.scale.setScalar(0.2 + 0.8 * k);   // ergue-se do chão
+    const fr = clamp(a.hp / a.maxHp, 0.03, 1); f.barFg.scale.set(0.86 * fr, 0.07, 1); f.barFg.center.x = 0.5 / fr;
+    if (dist(a.x, a.y, P.x, P.y) < 560) tagAt(a, a.kind === 'shade' ? 'Sombra' : 'Lobo aliado', 'npc', a.x, a.y, (figH(f) + 0.52) * FIG_S);
+  };
+  if (G.state !== 'title') { for (const a of G.allies) draw(a); if (M.on) for (const a of M.allies) draw(a); }
+  for (const [a, f] of allyFigs) if (f.seen !== frameN) { dropFig(f); allyFigs.delete(a); }
+}
+
 /* ---------- avisos de ataque ---------- */
 function syncTelegraphs() {
   const s21 = pools['sector2.1'], s38 = pools['sector3.8'], band = pools.band, disc = pools.disc, es = pools.eslash, hm = objs.hazMats;
@@ -719,10 +829,11 @@ function syncTelegraphs() {
     if ((d.ai === 'melee' || d.ai === 'blink') && st === 'windup') sector(s21, e, d.reach + P.r, 1 - e.t / d.windup);
     else if (d.ai === 'lunge' && st === 'windup') bandAt(e, 170, e.r * 2 + 4, 1 - e.t / 0.42);
     else if (d.ai === 'ranged' && st === 'windup') bandAt(e, 370, 5, e.t < 0.18 ? 1 : 0, true);
-    else if (d.ai === 'ogre' && st === 'chargeWind') bandAt(e, 360, e.r * 2, 1 - e.t / 0.75);
+    else if ((d.ai === 'ogre' || d.ai === 'king') && st === 'chargeWind') bandAt(e, 360, e.r * 2, 1 - e.t / 0.75);
+    else if (d.ai === 'brood' && st === 'spitWind') bandAt(e, 330, 5, e.t < 0.2 ? 1 : 0, true);
     else if (d.ai === 'boss' && st === 'sweepWind') sector(s38, e, 118 + P.r, 1 - e.t / 0.6);
-    if (e.strikeT > 0 && d.ai !== 'ranged') {
-      const m = es.next(), reach = d.ai === 'boss' ? 118 : d.ai === 'ogre' ? 96 : d.reach;
+    if (e.strikeT > 0 && d.ai !== 'ranged' && d.ai !== 'brood') {
+      const m = es.next(), reach = d.ai === 'boss' ? 118 : d.ai === 'ogre' || d.ai === 'king' ? 96 : d.reach;
       m.position.set(e.x * U, 0.5, e.y * U); m.rotation.y = -e.ang; m.scale.setScalar((reach + 12) * U);
     }
   }
@@ -730,7 +841,7 @@ function syncTelegraphs() {
     const g = disc.next(), r = h.r * U, k = clamp(h.t / h.dur, 0, 1), u = g.userData;
     g.position.set(h.x * U, 0, h.y * U);
     u.a.scale.setScalar(r); u.e.scale.setScalar(r); u.b.scale.setScalar(r * k);
-    u.a.material = h.ash ? hm.aA : hm.mA; u.b.material = h.ash ? hm.aB : hm.mB; u.e.material = h.ash ? hm.aE : hm.mE;
+    u.a.material = h.ash ? hm.aA : h.tox ? hm.tA : hm.mA; u.b.material = h.ash ? hm.aB : h.tox ? hm.tB : hm.mB; u.e.material = h.ash ? hm.aE : h.tox ? hm.tE : hm.mE;
   }
   s21.end(); s38.end(); band.end(); disc.end(); es.end();
 }
@@ -775,8 +886,8 @@ function syncShots(t) {
   for (const s of G.shots) {
     const key = s.enemy && s.kind === 'arrow' ? 'earrow' : s.kind, o = pools['shot_' + key].next();
     o.position.set(s.x * U, s.kind === 'shard' ? 0.6 : 0.72, s.y * U); o.rotation.set(0, -s.ang, 0);
-    if (s.kind === 'bolt' || s.kind === 'fire' || s.kind === 'shard') o.rotation.x = t * 12;
-    o.scale.setScalar(s.kind === 'bolt' ? s.r / 7 : 1);
+    if (s.kind === 'bolt' || s.kind === 'fire' || s.kind === 'shard' || s.kind === 'holy' || s.kind === 'shade') o.rotation.x = t * 12;
+    o.scale.setScalar(s.kind === 'bolt' || s.kind === 'holy' || s.kind === 'shade' ? s.r / 7 : 1);
   }
   let nc = 0;
   for (const p of G.pickups) {
@@ -823,7 +934,7 @@ function syncTags() {
     for (const [e, f] of figs) {   // cor pela diferença para o nível do herói
       if (e.dead || !f.root.visible || e.alpha < 0.3 || dist(e.x, e.y, P.x, P.y) > 560) continue;
       const g = e.lvl - P.lvl;
-      tagAt(e, 'Nv ' + e.lvl, g >= 3 ? 'danger' : g >= 1 ? 'hi' : g <= -2 ? 'low' : '', e.x, e.y, (f.def.h + (f.def.hover || 0) + (f.bar ? 0.52 : 0.2)) * FIG_S);
+      tagAt(e, 'Nv ' + e.lvl, g >= 3 ? 'danger' : g >= 1 ? 'hi' : g <= -2 ? 'low' : '', e.x, e.y, (figH(f) + (f.bar ? 0.52 : 0.2)) * FIG_S);
     }
     for (const id in objs.npcs) {
       const f = objs.npcs[id], n = f.npc, x = (n.tx + 0.5) * TILE, y = (n.ty + 0.5) * TILE;
@@ -905,11 +1016,12 @@ let mmBase = null;
 function buildMinimap() {
   mmBase = document.createElement('canvas'); mmBase.width = MAP_W * 2; mmBase.height = MAP_H * 2;
   const c = mmBase.getContext('2d');
-  const GC = ['#3f9a5c', '#1d5145', '#d0a068', '#2fa9cc', '#a45030', '#8f9bb7', '#5a6190'];
+  const GC = ['#3f9a5c', '#1d5145', '#d0a068', '#2fa9cc', '#a45030', '#8f9bb7', '#5a6190', '#6f7a52', '#e6eef6'];
   const BC = { [B_TREE]: '#1d5145', [B_ROCK]: '#5d6785', [B_WALL]: '#1c1b33', [B_HOUSE]: '#f6ead0', [B_PILLAR]: '#c2cbe0' };
+  const WOOD = { pantano: '#22402f', serra: '#8fa6bd' };   // mata do pântano e da serra
   for (let ty = 0; ty < MAP_H; ty++) for (let tx = 0; tx < MAP_W; tx++) {
-    const i = tIdx(tx, ty), b = World.block[i];
-    c.fillStyle = BC[b] || GC[World.ground[i]]; c.fillRect(tx * 2, ty * 2, 2, 2);
+    const i = tIdx(tx, ty), b = World.block[i], g = World.ground[i], bi = biomeAt(tx, ty);
+    c.fillStyle = bi && (b === B_TREE || (b === B_NONE && g === G_FOREST)) ? WOOD[bi] : BC[b] || GC[g]; c.fillRect(tx * 2, ty * 2, 2, 2);
   }
 }
 function drawMinimap() {
@@ -949,7 +1061,7 @@ function makeThumbs() {
     return url;
   };
   const T = {};
-  for (const k of ['Cavaleiro', 'Mago', 'Arqueiro']) T[k] = shot(figGeo(k), 320, 380, -0.42, 0.16);
+  for (const id in CLASSES) { const k = CLASSES[id].model; T[k] = shot(figGeo(k), 320, 380, -0.42, 0.16); }
   T.Espada = shot(geoCache.i_espada, 112, 112, 0.35, 0.1); T.Machado = shot(geoCache.i_machado, 112, 112, 0.35, 0.1);
   T.Escudo = shot(geoCache.i_escudo, 112, 112, 0.4, 0.1); T.Gema = shot(geoCache.i_gema, 112, 112, 0.4, 0.1);
   T.Pocao = shot(geoCache.i_pocao, 112, 112, 0.3, 0.2);
@@ -972,6 +1084,7 @@ function frame(dt) {
   const t = G.time, title = G.state === 'title';
   syncHero(dt, t, !title);
   syncEnemies(dt, t);
+  syncAllies(dt, t);
   syncTelegraphs();
   syncObjects(dt, t);
   syncShots(t);

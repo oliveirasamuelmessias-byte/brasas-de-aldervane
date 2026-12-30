@@ -11,13 +11,14 @@ const SAVE_KEY = 'aldervane.save.v2';
 const G = {
   state: 'title',           // title | play | dialog | panel | dead | victory
   time: 0, enemies: [], shots: [], hazards: [], pickups: [], parts: [], texts: [], inter: [], barrels: [],
-  flags: { key: false, door: false, ogro: false, boss: false },
+  flags: { key: false, door: false, ogro: false, boss: false, lodo: false, rei: false },   // lodo e rei: chefes do segundo capítulo
   quest: { step: 0, n: 0 }, chests: {}, ways: {},   // step: passo atual da trilha (QUESTS) · n: abates contados no passo
   respawn: { x: 14.5 * TILE, y: 33.5 * TILE },
   stats: { kills: 0, deaths: 0, time: 0 },
   hitstop: 0, shake: 0, slow: 0, zone: 'vila', dark: 0, flowT: 0, eid: 0, sid: 0, pid: 0, hid: 0,
   near: null, bossRef: null, deathT: 0, victoryT: 0, tomeIdx: 0, ps: null, bagWarn: 0,
-  riseT: 0, qk: [0, 0]      // jogo em dupla: espera para se levantar · abates de cada um na missão em curso
+  riseT: 0, qk: [0, 0],     // jogo em dupla: espera para se levantar · abates de cada um na missão em curso
+  allies: [], aid: 0        // aliados do herói deste aparelho (lobo do Druida, sombra do Necromante)
 };
 const P = { cls: 'cavaleiro' };
 
@@ -30,12 +31,12 @@ function resetMate() {
     on: false, cls: 'cavaleiro', x: 0, y: 0, nx: 0, ny: 0, r: 12, cr: 10, aim: Math.PI / 2, lvl: 1, hp: 1, maxHp: 1,
     dead: false, away: false, busy: false, inv: 0, hurtT: 0, moving: false, walkT: 0,
     dashT: 0, dashDx: 0, dashDy: 1, chargeHit: null, spinT: 0, swing: null, castT: 0, novaT: 0,
-    bagFull: false, potFull: false, score: [0, 0, 0]
+    bagFull: false, potFull: false, score: [0, 0, 0, 0], hide: false, rageT: 0, allies: []
   });
 }
 resetMate();
 // parceiro em condição de lutar: na sala, de pé, com o jogo na frente e sem painel aberto
-const mateUp = () => M.on && !M.dead && !M.away && !M.busy;
+const mateUp = () => M.on && !M.dead && !M.away && !M.busy && !M.hide;
 // com dois heróis no mundo os inimigos aguentam mais (quem faz essa conta é o aparelho do anfitrião)
 const coopHp = d => M.on && !Net.guest ? (d.boss ? COOP.bossHp : COOP.hp) : 1;
 function scaleEnemies() {
@@ -65,8 +66,10 @@ function newPlayer(cls) {
     atkCd: 0, atkAnim: 0, atkAng: 0, combo: 0, comboT: 0, swing: null, castT: 0,
     dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0, chargeHit: null, inv: 0, hurtT: 0,
     cd1: 0, cd2: 0, potCd: 0, spinT: 0, spinHit: null, novaT: 0,
-    walkT: 0, moving: false, dead: false, kbx: 0, kby: 0, stDelay: 0, combatT: 0
+    walkT: 0, moving: false, dead: false, kbx: 0, kby: 0, stDelay: 0, combatT: 0,
+    rageT: 0, hideT: 0, ambush: 0, pactCd: 0   // Fúria · Sumiço · golpe crítico garantido ao sair do Sumiço · recarga do Pacto das Sombras
   });
+  G.allies = [];
   G.ps = pStats();
   P.hp = G.ps.maxHp; P.mp = G.ps.maxMp;
 }
@@ -82,7 +85,7 @@ function pStats() {
     spell: 16 + a.arcano * 4 + (P.lvl - 1) * LEVEL_GAIN.spell,
     def: c.def + def + P.forgeDef,
     crit: c.crit + a.agil * 1.5 + crit,
-    spd: c.spd + a.agil * 3,
+    spd: (c.spd + a.agil * 3) * (P.rageT > 0 ? 1.15 : 1) * (P.hideT > 0 ? 1.3 : 1),
     stRegen: 30 + a.agil * 2,
     mpRegen: c.mpRegen + a.arcano * 0.25
   };
@@ -201,16 +204,22 @@ function tryAttack() {
   P.combo = P.comboT > 0 ? P.combo % 3 + 1 : 1;
   P.comboT = 0.8;
   const heavy = P.combo === 3, c = Math.cos(P.aim), s = Math.sin(P.aim);
-  P.atkAng = P.aim; P.atkAnim = 0.26;
+  P.atkAng = P.aim; P.atkAnim = 0.26; P.hideT = 0;
   if (kind === 'melee') {
-    P.swing = { ang: P.aim, arc: heavy ? 2.7 : 2.0, reach: heavy ? 76 : 64, mult: heavy ? 1.6 : 1, hit: new Set(), t: 0, dur: heavy ? 0.24 : 0.19, dir: P.combo === 2 ? -1 : 1, heavy };
-    P.atkCd = heavy ? 0.46 : 0.3;
+    const w = CLASSES[P.cls].swing, i = heavy ? 1 : 0;   // Bárbaro e Ladino têm o seu próprio corte
+    P.swing = { ang: P.aim, arc: w ? w.arc[i] : heavy ? 2.7 : 2.0, reach: w ? w.reach[i] : heavy ? 76 : 64, mult: w ? w.mult[i] : heavy ? 1.6 : 1, hit: new Set(), t: 0, dur: w ? w.dur[i] : heavy ? 0.24 : 0.19, dir: P.combo === 2 ? -1 : 1, heavy };
+    P.atkCd = w ? w.cd[i] : heavy ? 0.46 : 0.3;
     const lunge = heavy ? 150 : 90; P.kbx += c * lunge; P.kby += s * lunge;
     Sfx.play(heavy ? 'swing2' : 'swing'); Net.act('sw', +P.aim.toFixed(2), heavy ? 1 : 0, P.swing.dir);
   } else if (kind === 'bolt') {
     playerShot('bolt', P.aim, 470, { r: heavy ? 10 : 7, dmg: ps.dmg * (heavy ? 1.7 : 1), life: 0.85, aoe: heavy ? 46 : 0, heavy });
     P.atkCd = heavy ? 0.5 : 0.4; P.castT = 0.16; P.kbx -= c * 40; P.kby -= s * 40;
     Sfx.play(heavy ? 'bolt2' : 'bolt');
+  } else if (SHOT_ATK[kind]) {   // luz da Clériga, espinho do Druida, sombra do Necromante
+    const a = SHOT_ATK[kind], i = heavy ? 1 : 0;
+    playerShot(kind, P.aim, a.spd, { r: a.r[i], dmg: ps.dmg * a.mult[i], life: a.life, aoe: a.aoe[i], heavy });
+    P.atkCd = a.cd[i]; P.castT = 0.15; P.kbx -= c * a.kb; P.kby -= s * a.kb;
+    Sfx.play(kind === 'thorn' ? 'arrow' : heavy ? 'bolt2' : 'bolt');
   } else {
     playerShot('arrow', P.aim, 660, { r: 5, dmg: ps.dmg * (heavy ? 1.7 : 0.95), life: 0.72, heavy });
     P.atkCd = heavy ? 0.44 : 0.33; P.castT = 0.13; P.kbx -= c * 30; P.kby -= s * 30;
@@ -236,8 +245,55 @@ function trySkill(slot) {
   if (P[cdKey] > 0 || P.dashT > 0) return false;
   if (P.mp < sk.cost) { UI.toast('Mana insuficiente.'); Sfx.play('deny'); return true; }
   P.mp -= sk.cost; P[cdKey] = sk.cd; P.atkAng = P.aim; P.atkAnim = 0.26;
+  if (id !== 'vanish') P.hideT = 0;
   const c = Math.cos(P.aim), s = Math.sin(P.aim);
   switch (id) {
+    case 'quake':   // Bárbaro
+      P.novaT = 0.3; Net.act('qk');
+      for (const e of G.enemies) if (!e.dead && dist(P.x, P.y, e.x, e.y) < 115 + e.r) damageEnemy(e, ps.dmg * 1.7, P.x, P.y, { kb: 520, color: PAL.gold });
+      hitBarrels(P.x, P.y, 115);
+      ringFx(P.x, P.y, 115, PAL.gold); burst(P.x, P.y, 18, '#cdbfa2', 280, 20);
+      G.shake = Math.max(G.shake, 10); Sfx.play('boom'); break;
+    case 'rage':
+      P.rageT = 6; Net.act('rg');
+      ringFx(P.x, P.y, 60, '#e62e60'); burst(P.x, P.y, 14, '#e62e60', 220, 22); Sfx.play('roar'); break;
+    case 'heal': {   // Clériga: cura a si e, em dupla, o parceiro por perto
+      const h = Math.round(ps.maxHp * 0.28 + ps.spell * 1.2);
+      healSelf(h); Net.act('hl'); Net.ev('hp', h, Math.round(P.x), Math.round(P.y));
+      ringFx(P.x, P.y, 150, '#7fe08f'); P.castT = 0.2; Sfx.play('potion'); break;
+    }
+    case 'smite': {
+      const t = aimPoint(175);
+      Net.act('sm', Math.round(t.x), Math.round(t.y));
+      for (const e of G.enemies) if (!e.dead && dist(t.x, t.y, e.x, e.y) < 85 + e.r) damageEnemy(e, ps.spell * 1.6 + ps.dmg * 0.5, t.x, t.y, { spell: true, kb: 260, color: '#ffe08a' });
+      hitBarrels(t.x, t.y, 85);
+      areaFx(t.x, t.y, 85, '#ffe08a'); P.castT = 0.2; G.shake = Math.max(G.shake, 5); Sfx.play('boom'); break;
+    }
+    case 'vanish':   // Ladino
+      P.hideT = 3; P.ambush = 8; P.swing = null; Net.act('vn');
+      puff(P.x, P.y, 14, '#27304a'); Sfx.play('dash'); break;
+    case 'fan':
+      for (let i = 0; i < 8; i++) playerShot('dagger', P.aim + i * Math.PI / 4, 620, { r: 5, dmg: ps.dmg * 0.9, life: 0.4 });
+      P.castT = 0.16; Sfx.play('arrow'); Sfx.play('swing2'); break;
+    case 'roots': {   // Druida
+      const t = aimPoint(175);
+      Net.act('rt', Math.round(t.x), Math.round(t.y));
+      for (const e of G.enemies) if (!e.dead && dist(t.x, t.y, e.x, e.y) < 105 + e.r) damageEnemy(e, ps.spell * 0.5, t.x, t.y, { spell: true, kb: 0.01, color: '#93d349' });
+      statusArea(t.x, t.y, 105, 'root', 2.6);
+      areaFx(t.x, t.y, 105, '#93d349'); P.castT = 0.2; Sfx.play('spin'); break;
+    }
+    case 'wolf':
+      addAlly({ kind: 'wolf', type: 'lobo', x: P.x + c * 30, y: P.y + s * 30, hp: 50 + P.lvl * 14, dmg: ps.dmg * 0.6 + ps.spell * 0.25, life: 20, rate: 0.8, spd: 215, color: '#93d349' });
+      Net.act('wf'); P.castT = 0.2; Sfx.play('roar'); break;
+    case 'drain':   // Necromante
+      playerShot('shade', P.aim, 480, { r: 10, dmg: ps.spell * 1.3 + ps.dmg * 0.5, life: 1, drain: 0.5, heavy: true });
+      P.castT = 0.18; Sfx.play('bolt2'); break;
+    case 'curse': {
+      const t = aimPoint(175);
+      Net.act('cu', Math.round(t.x), Math.round(t.y));
+      statusArea(t.x, t.y, 110, 'curse', 6);
+      areaFx(t.x, t.y, 110, '#c47bff'); P.castT = 0.2; Sfx.play('bolt2'); break;
+    }
     case 'spin': P.spinT = 0.36; P.spinHit = new Set(); P.swing = null; Sfx.play('spin'); Net.act('sp'); break;
     case 'charge':
       P.dashDx = c; P.dashDy = s; P.dashT = 0.26; P.dashCd = 0.3; P.chargeHit = new Set();
@@ -260,6 +316,85 @@ function trySkill(slot) {
   }
   return true;
 }
+function healSelf(n) {
+  if (P.dead || n <= 0) return;
+  P.hp = Math.min(G.ps.maxHp, P.hp + n);
+  floatText(P.x, P.y, '+' + n, 'heal');
+  sparkle(P.x, P.y, 10, '#7fe08f');
+}
+// Ponto onde cai uma técnica de área: o inimigo mais próximo na direção da mira, ou um pouco à frente do herói
+function aimPoint(range) {
+  let best = null, bd = range + 70;
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    const d = dist(P.x, P.y, e.x, e.y);
+    if (d < bd && Math.abs(angDiff(P.aim, Math.atan2(e.y - P.y, e.x - P.x))) < 0.6) { bd = d; best = e; }
+  }
+  if (best) return { x: best.x, y: best.y };
+  return { x: P.x + Math.cos(P.aim) * range * 0.8, y: P.y + Math.sin(P.aim) * range * 0.8 };
+}
+function areaFx(x, y, r, color) { ringFx(x, y, r, color); burst(x, y, 14, color, 220, 26); sfxAt(x, y, 'boom'); }
+// Raízes (o inimigo fica preso e não age) e Maldição (sofre mais dano). Quem aplica é o anfitrião; o convidado pede.
+function setStatus(e, kind, dur) {
+  if (kind === 'root') { if (e.state !== 'leap') e.rootT = Math.max(e.rootT || 0, e.def.boss ? dur * 0.4 : dur); }   // chefe no meio do salto não é preso
+  else e.curseT = Math.max(e.curseT || 0, dur);
+}
+function statusArea(x, y, r, kind, dur) {
+  const ids = [];
+  for (const e of G.enemies) if (!e.dead && dist(x, y, e.x, e.y) < r + e.r) { if (Net.guest) ids.push(e.id); else setStatus(e, kind, dur); }
+  if (Net.guest && ids.length) Net.ev('fx', kind === 'root' ? 0 : 1, dur, ...ids.slice(0, 24));
+}
+function statusFx(e, dt) {
+  if (e.rootT > 0 && Math.random() < dt * 14) part({ k: 'spark', x: e.x + rand(-e.r, e.r), y: e.y + rand(-e.r, e.r), z: rand(2, 14), vx: 0, vy: 0, vz: rand(10, 40), g: 0, life: 0.5, max: 0.5, size: rand(4, 7), color: '#93d349' });
+  if (e.curseT > 0 && Math.random() < dt * 10) part({ k: 'spark', x: e.x + rand(-e.r, e.r), y: e.y + rand(-e.r, e.r), z: rand(24, 44), vx: 0, vy: 0, vz: rand(-30, -8), g: 0, life: 0.5, max: 0.5, size: rand(4, 7), color: '#c47bff' });
+}
+
+/* ---------- aliados: lobo do Druida e sombra do Necromante ----------
+   Quem simula o aliado é o aparelho do dono; o parceiro só vê. O aliado procura o inimigo mais próximo
+   do dono, morde em intervalos e se desgasta enquanto houver inimigo encostado nele. */
+function addAlly(o) {
+  G.allies = G.allies.filter(a => a.kind !== o.kind);   // um de cada tipo por vez
+  const a = Object.assign({ id: ++G.aid, r: 12, cr: 9, ang: P.aim, walk: 0, atkCd: 0.3, strikeT: 0, moving: false, t: 0 }, o);
+  a.maxHp = a.hp = Math.max(1, Math.round(a.hp)); a.max = a.life;
+  const s = freeSpotNear(a.x, a.y, 40, 9); if (s) { a.x = s.x; a.y = s.y; }
+  G.allies.push(a);
+  puff(a.x, a.y, 12, a.color); ringFx(a.x, a.y, 44, a.color);
+  return a;
+}
+function updateAllies(dt) {
+  for (let i = G.allies.length - 1; i >= 0; i--) {
+    const a = G.allies[i];
+    a.life -= dt; a.atkCd -= dt; a.t += dt; if (a.strikeT > 0) a.strikeT -= dt;
+    let tg = null, bd = 1e9;
+    for (const e of G.enemies) {
+      if (e.dead || e.alpha < 0.3 || dist(P.x, P.y, e.x, e.y) > 330) continue;
+      const d = dist(a.x, a.y, e.x, e.y);
+      if (d < bd) { bd = d; tg = e; }
+      if (d < e.r + a.r + 8) a.hp -= e.dmg * 0.5 * dt;   // desgaste de quem luta colado no inimigo
+    }
+    const tx = tg ? tg.x : P.x - Math.cos(P.aim) * 36, ty = tg ? tg.y : P.y - Math.sin(P.aim) * 36, stop = tg ? tg.r + a.r + 2 : 14;
+    const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy) || 1;
+    a.moving = d > stop;
+    if (a.moving) { const sp = Math.min(a.spd, (d - stop) / dt); moveBody(a, dx / d * sp * dt, dy / d * sp * dt); a.walk += dt * sp * 0.085; a.ang = Math.atan2(dy, dx); }
+    if (dist(a.x, a.y, P.x, P.y) > 480) { const s = freeSpotNear(P.x, P.y, 50, 9); if (s) { a.x = s.x; a.y = s.y; } }   // ficou para trás: reaparece ao lado do dono
+    if (tg && d <= stop + 10 && a.atkCd <= 0) {
+      a.atkCd = a.rate; a.strikeT = 0.2; a.ang = Math.atan2(dy, dx);
+      damageEnemy(tg, a.dmg, a.x, a.y, { kb: 110, color: a.color, ally: true });
+    }
+    if (a.life <= 0 || a.hp <= 0 || P.dead) { puff(a.x, a.y, 10, a.color); G.allies.splice(i, 1); }
+  }
+}
+// Pacto das Sombras: o Necromante ergue a sombra de um inimigo comum que ele mesmo abateu
+function pact(type, lvl, x, y, maxHp, summoned) {
+  const d = ENEMIES[type];
+  if (P.cls !== 'necromante' || P.dead || P.pactCd > 0 || !d || d.boss || d.unique || summoned) return;
+  if (lvl > P.lvl + PACT.gap || G.allies.some(a => a.kind === 'shade')) return;
+  P.pactCd = PACT.cd;   // a recarga conta a partir de quando a sombra se ergue, mesmo que ela caia antes do tempo
+  addAlly({ kind: 'shade', type, x, y, hp: Math.ceil(maxHp * PACT.hp), dmg: Math.max(1, Math.round(enemyStats(type, lvl).dmg * PACT.dmg)), life: PACT.life, rate: 0.8, spd: Math.max(150, d.spd + 40), color: '#c47bff' });
+  floatText(x, y, 'Sombra erguida', 'xp', 70);
+  Sfx.play('quest'); Net.act('wf');
+}
+
 function tryPotion() {
   if (P.potCd > 0) return false;
   if (P.potions <= 0) { UI.toast('Sem poções. Bento vende na vila.'); return true; }
@@ -275,7 +410,7 @@ function tryPotion() {
 
 function updatePlayer(dt) {
   const ps = G.ps;
-  for (const k of ['atkCd', 'atkAnim', 'comboT', 'castT', 'dashCd', 'inv', 'hurtT', 'cd1', 'cd2', 'potCd', 'stDelay', 'combatT', 'novaT']) if (P[k] > 0) P[k] -= dt;
+  for (const k of ['atkCd', 'atkAnim', 'comboT', 'castT', 'dashCd', 'inv', 'hurtT', 'cd1', 'cd2', 'potCd', 'stDelay', 'combatT', 'novaT', 'rageT', 'hideT', 'ambush', 'pactCd']) if (P[k] > 0) P[k] -= dt;
   if (P.dead) return;
   const idle = G.state !== 'play';   // em dupla o mundo segue com painel ou diálogo aberto: o herói só fica parado
   const mx = idle ? 0 : Input.mx, my = idle ? 0 : Input.my, ml = Math.hypot(mx, my);
@@ -340,11 +475,13 @@ function updatePlayer(dt) {
   if (P.stDelay <= 0) P.st = Math.min(100, P.st + ps.stRegen * dt);
   P.mp = Math.min(ps.maxMp, P.mp + ps.mpRegen * dt);
   if (P.combatT <= 0 && P.hp < ps.maxHp) P.hp = Math.min(ps.maxHp, P.hp + ps.maxHp * 0.02 * dt);
+  else if (P.cls === 'cleriga' && P.hp < ps.maxHp) P.hp = Math.min(ps.maxHp, P.hp + ps.maxHp * 0.01 * dt);   // Graça
   if (P.hp > ps.maxHp) P.hp = ps.maxHp;
 }
 
 function hurtPlayer(dmg, sx, sy, kb) {
   if (P.dead || P.inv > 0 || G.state !== 'play' || G.god) return false;
+  if (P.cls === 'druida') dmg *= 0.88;   // Pele de Casca
   const final = Math.max(1, Math.round(dmg * 100 / (100 + G.ps.def * 6) * rand(0.92, 1.08)));
   P.hp -= final; P.inv = 0.5; P.hurtT = 0.3; P.combatT = 6;
   const a = Math.atan2(P.y - sy, P.x - sx), f = kb || 260;
@@ -357,7 +494,7 @@ function hurtPlayer(dmg, sx, sy, kb) {
   return true;
 }
 function playerDie() {
-  P.dead = true; P.swing = null; P.spinT = 0; P.dashT = 0; P.chargeHit = null;
+  P.dead = true; P.swing = null; P.spinT = 0; P.dashT = 0; P.chargeHit = null; P.rageT = 0; P.hideT = 0; P.ambush = 0;
   G.stats.deaths++; Net.fell();
   G.deathLost = Math.floor(P.gold * 0.15); P.gold -= G.deathLost;
   G.deathT = 1.3; G.riseT = COOP.wait;
@@ -411,17 +548,25 @@ function wakeEnemy(e) {
 function damageEnemy(e, amt, sx, sy, o) {
   if (e.dead) return;
   o = o || {};
-  const crit = Math.random() * 100 < G.ps.crit;
+  let crit = !o.ally && Math.random() * 100 < G.ps.crit;
   amt *= 1 - LEVEL_GAP.deal * lvlGap(e);
-  if (crit) amt *= 1.8;
+  if (!o.ally) {   // o que vale só para o golpe do próprio herói
+    if (P.ambush > 0) { crit = true; amt *= 1.5; P.ambush = 0; }                                         // primeiro golpe depois do Sumiço
+    if (P.cls === 'barbaro') amt *= 1 + 0.4 * clamp(1 - P.hp / G.ps.maxHp, 0, 1);                        // Sangue Quente
+    if (P.rageT > 0) amt *= 1.35;                                                                        // Fúria
+    P.combatT = 6;
+  }
+  if (e.curseT > 0) amt *= 1.3;                                                                          // Maldição
+  if (crit) amt *= P.cls === 'ladino' ? 2.2 : 1.8;
   amt = Math.max(1, Math.round(amt * rand(0.92, 1.08)));
-  P.combatT = 6;
+  e.allyHit = !!o.ally;
   const color = o.color || (o.spell ? '#ff9a3c' : e.type === 'gosma' ? '#b48cff' : '#f6ead0'), kb = o.kb || 190;
-  hitFx(e, amt, crit, color, true);
+  hitFx(e, amt, crit, color, !o.ally);
   Net.dealt(Math.min(amt, Math.max(0, e.hp)));   // o placar conta só a vida que o golpe tirou de verdade
-  if (Net.guest) { e.hp = Math.max(1, e.hp - amt); e.hpHold = 0.4; Net.ev('hit', e.id, amt, Math.round(sx), Math.round(sy), kb, crit ? 1 : 0, color); return; }
+  if (Net.guest) { e.hp = Math.max(1, e.hp - amt); e.hpHold = 0.4; Net.ev('hit', e.id, amt, Math.round(sx), Math.round(sy), kb, crit ? 1 : 0, color); return amt; }
   Net.ev('h', e.id, amt, crit ? 1 : 0, color);
-  applyHit(e, amt, sx, sy, kb, P);
+  applyHit(e, amt, sx, sy, kb, P, o.ally);
+  return amt;
 }
 // mine: golpe do herói deste aparelho (treme a tela e faz som); o do parceiro só aparece
 function hitFx(e, amt, crit, color, mine) {
@@ -434,7 +579,7 @@ function hitFx(e, amt, crit, color, mine) {
   Sfx.play(crit ? 'crit' : 'hit');
 }
 // by: quem bateu (P ou M). Só roda no jogo solo e no aparelho do anfitrião.
-function applyHit(e, amt, sx, sy, kb, by) {
+function applyHit(e, amt, sx, sy, kb, by, ally) {
   if (e.dead) return;
   if (e.def.boss) { if (!e.dmgBy) e.dmgBy = [0, 0]; e.dmgBy[by === M ? 1 : 0] += Math.min(amt, Math.max(0, e.hp)); }
   e.hp -= amt; e.flash = 0.12;
@@ -442,7 +587,7 @@ function applyHit(e, amt, sx, sy, kb, by) {
   const a = Math.atan2(e.y - sy, e.x - sx), k = kb * (e.def.boss ? 0.12 : 1);
   e.kbx += Math.cos(a) * k; e.kby += Math.sin(a) * k;
   if (e.def.light && (e.state === 'windup' || e.state === 'circle')) { e.state = 'recover'; e.t = 0.32; }
-  if (e.hp <= 0) killEnemy(e, by);
+  if (e.hp <= 0) killEnemy(e, by, ally);
 }
 function killFx(x, y, type) {
   const d = ENEMIES[type];
@@ -456,18 +601,19 @@ function killXp(x, y, base, lvl) {
   floatText(x, y, '+' + xp + ' XP', 'xp', 74);
   gainXp(xp);
 }
-function killEnemy(e, by) {
-  e.dead = true; e.respawnT = RESPAWN_TIME; e.aggro = false;
+function killEnemy(e, by, ally) {
+  e.dead = true; e.respawnT = RESPAWN_TIME; e.aggro = false; e.rootT = 0; e.curseT = 0;
   const d = e.def, base = e.summoned ? e.xp / 3 : e.xp, mine = by !== M;
   killFx(e.x, e.y, e.type);
   if (mine) G.stats.kills++;
   Net.killed(e, base, mine);   // conta no placar e avisa o parceiro, que soma o XP dele
   killXp(e.x, e.y, base, e.lvl);
   if (!e.summoned) dropLoot(e);
+  if (mine && !ally) pact(e.type, e.lvl, e.x, e.y, e.maxHp, e.summoned);
   const q = curStep();
   if (q.t === 'kill' && !e.summoned && q.kinds.includes(e.type)) {
     G.quest.n++; G.qk[mine ? 0 : 1]++;
-    if (G.quest.n >= q.n) { sayAll('Missão cumprida: ' + q.name + '.', 'gold'); Net.tally(q.name, G.qk); setStep(G.quest.step + 1); }
+    if (G.quest.n >= q.n) { sayAll('Missão cumprida: ' + q.name + '.', 'gold'); Net.tally(q.name, G.qk, q.lvl); setStep(G.quest.step + 1); }
   }
   if (d.unique === 'ogro') {
     G.flags.ogro = true; G.flags.key = true; G.bossRef = null;
@@ -479,9 +625,19 @@ function killEnemy(e, by) {
     G.flags.boss = true; G.bossRef = null;
     for (const s of G.enemies) if (s.summoned && !s.dead) { s.dead = true; puff(s.x, s.y, 8, '#6b6480'); }
     G.hazards = []; G.shots = G.shots.filter(s => !s.enemy);
-    G.slow = 1.8; G.victoryT = 3; G.shake = 16;
-    setStep(stepIndex('volta'));
+    G.slow = 1.8; G.victoryT = 3; G.finale = 1; G.shake = 16;
+    if (G.quest.step < stepIndex('volta')) setStep(stepIndex('volta')); else saveGame();
   }
+  if (d.unique === 'lodo' || d.unique === 'rei') {   // chefes do segundo capítulo
+    G.flags[d.unique] = true; G.bossRef = null;
+    for (const s of G.enemies) if (s.summoned && !s.dead) { s.dead = true; puff(s.x, s.y, 8, d.unique === 'lodo' ? '#93d349' : '#bfe9f5'); }
+    G.hazards = []; G.shots = G.shots.filter(s => !s.enemy);
+    G.slow = 1.6; G.shake = 14;
+    sayAll(d.unique === 'lodo' ? 'A Mãe do Lodo se desfaz. O pântano volta a respirar.' : 'Hrimgar tombou. A serra está em silêncio.', 'gold');
+    const inOrder = q.t === 'boss' && q.unique === d.unique;   // fora de ordem o chefe cai, mas a trilha segue de onde estava
+    if (d.finale && inOrder) { G.victoryT = 3; G.finale = d.finale; }
+    if (inOrder) { questReward(); setStep(G.quest.step + 1); } else saveGame();
+  } else if (d.burst) addHazard({ x: e.x, y: e.y, r: 62, dur: 0.8, dmg: e.dmg * 0.9, lvl: e.lvl, kb: 320, tox: true });   // a Gosma do Lodo estoura depois de morta
 }
 function spawnPickup(kind, x, y, o) {
   const a = Math.random() * Math.PI * 2, s = rand(60, 150);
@@ -493,7 +649,7 @@ function dropLoot(e) {
   const n = d.boss ? 8 : clamp(Math.round(gold / 4), 1, 3);
   for (let i = 0; i < n; i++) spawnPickup('gold', e.x, e.y, { amount: Math.max(1, Math.round(gold / n)) });
   if (d.boss) {
-    spawnPickup('item', e.x, e.y, { item: makeItem(d.tier, d.unique === 'boss' ? 2 : 1) });
+    spawnPickup('item', e.x, e.y, { item: makeItem(d.tier, { boss: 2, lodo: 2, rei: 3 }[d.unique] || 1) });   // Hrimgar larga um Lendário
     spawnPickup('potion', e.x, e.y); spawnPickup('potion', e.x, e.y);
   } else {
     if (Math.random() < 0.1) spawnPickup('potion', e.x, e.y);
@@ -522,11 +678,11 @@ function gainXp(n) {
 let T = P;
 // Persegue o herói mais próximo; só troca de alvo quando o outro está bem mais perto, para não ficar indeciso
 function pickTarget(e) {
-  if (!M.on) return P.dead ? null : P;
+  if (!M.on) return P.dead || P.hideT > 0 ? null : P;
   // em dupla só vale quem está de pé, jogando e ao alcance: ninguém atravessa o mapa atrás do outro herói
   const reach = e.def.boss ? 900 : 760;
   let best = null, bd = 1e9;
-  if (!P.dead && G.state === 'play') { const d = dist(e.x, e.y, P.x, P.y); if (d < reach) { best = P; bd = d * (e.tgt === P ? 0.75 : 1); } }
+  if (!P.dead && G.state === 'play' && !(P.hideT > 0)) { const d = dist(e.x, e.y, P.x, P.y); if (d < reach) { best = P; bd = d * (e.tgt === P ? 0.75 : 1); } }
   if (mateUp()) { const d = dist(e.x, e.y, M.x, M.y); if (d < reach && d * (e.tgt === M ? 0.75 : 1) < bd) best = M; }
   return best;
 }
@@ -553,7 +709,7 @@ function strike(e, t, reach, arc, kb) {
 }
 // mult: fração do dano do inimigo que o projétil carrega
 function fireShot(e, x, y, ang, spd, mult, kind) {
-  const s = { id: nextSid(), kind, enemy: true, x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: kind === 'shard' ? 7 : 5, dmg: e.dmg * mult, lvl: e.lvl, life: 2.4, ang };
+  const s = { id: nextSid(), kind, enemy: true, x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: kind === 'shard' ? 7 : kind === 'glob' ? 8 : 5, dmg: e.dmg * mult, lvl: e.lvl, life: 2.4, ang };
   G.shots.push(s); Net.shot(s);
 }
 function addHazard(h) { h.t = 0; h.id = ++G.hid; G.hazards.push(h); Net.hazard(h); return h; }
@@ -565,16 +721,21 @@ function shardRing(e, n, off) {
   for (let i = 0; i < n; i++) fireShot(e, e.x, e.y, off + i * Math.PI * 2 / n, 250, 0.57, 'shard');
   sfxAt(e.x, e.y, 'shard');
 }
-function summon(e, n) {
+function summon(e, n, type, lvl, msg, color) {
   for (let i = 0; i < n; i++) {
-    const s = freeSpotNear(e.x, e.y, 95, 13) || { x: e.x, y: e.y };
-    const m = spawnEnemy('esqueleto', s.x, s.y, { summoned: true, lvl: SUMMON_LVL });
+    const s = freeSpotNear(e.x, e.y, 95 + Math.max(0, e.r - 24), 13) || { x: e.x, y: e.y };   // chefes maiores espalham mais longe
+    const m = spawnEnemy(type || 'esqueleto', s.x, s.y, { summoned: true, lvl: lvl || SUMMON_LVL });
     m.aggro = true; m.state = 'chase';
-    puff(s.x, s.y, 10, '#7b5cc4');
+    puff(s.x, s.y, 10, color || '#7b5cc4');
   }
-  sayAll('Morvath ergue os caídos!');
+  sayAll(msg || 'Morvath ergue os caídos!');
   sfxAt(e.x, e.y, 'roar');
 }
+function globFan(e, n, fan, spd) {
+  for (let i = 0; i < n; i++) fireShot(e, e.x + Math.cos(e.ang) * e.r * 0.6, e.y + Math.sin(e.ang) * e.r * 0.6, e.ang + (i - (n - 1) / 2) * fan, spd, 0.6, 'glob');
+  sfxAt(e.x, e.y, 'shard');
+}
+const LEAP = { wind: 0.6, air: 0.55, max: 300 };   // salto da Mãe do Lodo: aviso, tempo no ar e alcance
 
 const AI = {
   // Gosma: pula em direção ao herói e machuca no contato
@@ -636,9 +797,10 @@ const AI = {
       case 'windup':
         e.t -= dt;
         if (e.t > 0.18) e.ang = Math.atan2(uy, ux);
-        if (e.t <= 0) {
-          fireShot(e, e.x + Math.cos(e.ang) * 14, e.y + Math.sin(e.ang) * 14, e.ang, 400, 1, 'arrow');
-          sfxAt(e.x, e.y, 'arrow'); strike(e, 0.15); e.state = 'recover'; e.t = 0.45; e.cd = rand(1.5, 2.3);
+        if (e.t <= 0) {   // por padrão uma flecha; bruxas e xamãs disparam vários de uma vez, em leque
+          const def = e.def, n = def.volley || 1, kind = def.shot || 'arrow';
+          for (let i = 0; i < n; i++) fireShot(e, e.x + Math.cos(e.ang) * 14, e.y + Math.sin(e.ang) * 14, e.ang + (i - (n - 1) / 2) * (def.fan || 0), def.shotSpd || 400, n > 1 ? 0.75 : 1, kind);
+          sfxAt(e.x, e.y, kind === 'arrow' ? 'arrow' : 'shard'); strike(e, 0.15); e.state = 'recover'; e.t = 0.45; e.cd = rand(1.5, 2.3);
         }
         break;
       case 'recover': e.t -= dt; if (e.t <= 0) e.state = 'chase'; break;
@@ -756,6 +918,61 @@ const AI = {
     }
   }
 };
+// Mãe do Lodo: salta e esmaga onde cai (o chão avisa), cospe bolhas em leque e pare gosmas quando se fere
+AI.brood = function (e, dt, d, ux, uy) {
+  const def = e.def, p2 = e.hp < e.maxHp * 0.5;
+  e.phase = p2 ? 2 : 1;
+  if (!e.sum1 && e.hp < e.maxHp * 0.7) { e.sum1 = true; summon(e, 3, def.brood, e.lvl - 2, 'A Mãe do Lodo pare filhotes!', '#93d349'); }
+  if (!e.sum2 && e.hp < e.maxHp * 0.35) { e.sum2 = true; summon(e, 3, def.brood, e.lvl - 2, 'A Mãe do Lodo pare filhotes!', '#93d349'); }
+  if (e.state !== 'leap') touchHit(e, 0.7);
+  switch (e.state) {
+    case 'leapWind': e.t -= dt; if (e.t <= 0) { e.state = 'leap'; e.t = LEAP.air; e.jx0 = e.x; e.jy0 = e.y; } break;
+    case 'leap': {
+      e.t -= dt;
+      const k = clamp(1 - e.t / LEAP.air, 0, 1);
+      e.x = lerp(e.jx0, e.jx, k); e.y = lerp(e.jy0, e.jy, k);
+      if (e.t <= 0) {
+        strike(e, 0.25); burst(e.x, e.y, 16, '#93d349', 260, 14);
+        if (p2) { e.ang = rand(0, 6.28); globFan(e, 8, Math.PI / 4, 230); }
+        e.state = 'recover'; e.t = p2 ? 0.75 : 1.05;
+      }
+      break;
+    }
+    case 'spitWind':
+      e.t -= dt; if (e.t > 0.2) e.ang = Math.atan2(uy, ux);
+      if (e.t <= 0) { globFan(e, p2 ? 7 : 5, 0.26, 300); strike(e, 0.2); e.state = 'recover'; e.t = 0.75; }
+      break;
+    case 'recover': e.t -= dt; if (e.t <= 0) { e.state = 'chase'; e.cd = p2 ? rand(0.4, 0.8) : rand(0.8, 1.3); } break;
+    default:
+      if (e.cd <= 0) {
+        const c = e.last === 'leap' && d > 90 ? 'spit' : 'leap';
+        e.last = c; e.ang = Math.atan2(uy, ux);
+        if (c === 'spit') { e.state = 'spitWind'; e.t = 0.55; }
+        else {   // cai onde o herói está agora; se ele estiver longe, até onde o salto alcança
+          const l = Math.min(d, LEAP.max), s = freeSpotNear(e.x + ux * l, e.y + uy * l, 70, e.cr) || { x: e.x, y: e.y };
+          e.jx = s.x; e.jy = s.y; e.state = 'leapWind'; e.t = LEAP.wind;
+          addHazard({ x: s.x, y: s.y, r: 104, dur: LEAP.wind + LEAP.air, dmg: e.dmg * 1.1, lvl: e.lvl, owner: e, kb: 460, tox: true });
+        }
+      } else if (d > e.r + T.r + 6) stepE(e, chaseDir(e, ux, uy), def.spd, dt);
+  }
+};
+// Hrimgar: luta como um troll (machado em área e investida), espalha lascas de gelo e chama os lobos quando sangra
+AI.king = function (e, dt, d, ux, uy) {
+  const p2 = e.hp < e.maxHp * 0.5;
+  e.phase = p2 ? 2 : 1;
+  if (!e.sum1 && e.hp < e.maxHp * 0.65) { e.sum1 = true; summon(e, 2, e.def.brood, e.lvl - 2, 'Hrimgar chama a matilha!', '#bfe9f5'); }
+  if (!e.sum2 && e.hp < e.maxHp * 0.3) { e.sum2 = true; summon(e, 3, e.def.brood, e.lvl - 2, 'Hrimgar chama a matilha!', '#bfe9f5'); }
+  if (e.cd3 == null) e.cd3 = 3;
+  if (e.cd3 > 0) e.cd3 -= dt;
+  if (e.pending > 0) { e.pending -= dt; if (e.pending <= 0) shardRing(e, 14, e.shOff + 0.22); }
+  if (e.state === 'shardWind') {
+    e.t -= dt;
+    if (e.t <= 0) { e.shOff = rand(0, 1); shardRing(e, p2 ? 14 : 10, e.shOff); if (p2) e.pending = 0.45; strike(e, 0.2); e.state = 'recover'; e.t = 0.7; e.again = false; e.cd3 = p2 ? rand(3.5, 5) : rand(5, 7); }
+    return;
+  }
+  if (e.state === 'chase' && e.cd3 <= 0 && d < 400 && e.los) { e.state = 'shardWind'; e.t = 0.6; return; }   // também contra quem luta colado nele
+  AI.ogre(e, dt, d, ux, uy);
+};
 // fagulhas em volta de Morvath (também no aparelho do convidado, que só o desenha)
 function bossSparks(e, dt) {
   if (Math.random() < dt * 8) part({ k: 'spark', x: e.x + rand(-18, 18), y: e.y + rand(-18, 18), z: rand(10, 60), vx: rand(-10, 10), vy: rand(-10, 10), vz: rand(30, 80), g: 0, life: 0.7, max: 0.7, size: rand(3, 4.5), color: e.phase === 2 ? '#ff7a3c' : PAL.gold });
@@ -780,7 +997,11 @@ function updateEnemy(e, dt) {
   e.anim += dt;
   if (e.flash > 0) e.flash -= dt; if (e.cd > 0) e.cd -= dt; if (e.cd2 > 0) e.cd2 -= dt;
   if (e.touchCd > 0) e.touchCd -= dt; if (e.strikeT > 0) e.strikeT -= dt;
+  if (e.rootT > 0) e.kbx = e.kby = 0;   // preso pelas raízes não é arremessado
   if (Math.abs(e.kbx) + Math.abs(e.kby) > 1) { moveBody(e, e.kbx * dt, e.kby * dt); const k = Math.exp(-9 * dt); e.kbx *= k; e.kby *= k; }
+  if (e.curseT > 0) e.curseT -= dt;
+  statusFx(e, dt);
+  if (e.rootT > 0) { e.rootT -= dt; return; }   // preso pelas raízes: não anda nem ataca
   T = pickTarget(e);
   if (!T) {   // ninguém de pé por perto para perseguir: em dupla o inimigo desiste e volta para o seu canto
     if (e.aggro) { e.aggro = false; e.state = 'idle'; e.alpha = 1; e.home = M.on; if (G.bossRef === e) G.bossRef = null; }
@@ -803,7 +1024,8 @@ function updateEnemy(e, dt) {
 }
 
 /* ---------- projéteis, perigos no chão e itens caídos ---------- */
-const SHOT_COLOR = { fire: '#ff9a3c', bolt: '#b48cff', arrow: '#f6ead0', pierce: PAL.mint, shard: '#b8c6f0' };
+const SHOT_COLOR = { glob: '#93d349', fire: '#ff9a3c', bolt: '#b48cff', arrow: '#f6ead0', pierce: PAL.mint, shard: '#b8c6f0', holy: '#ffe08a', thorn: '#93d349', shade: '#c47bff', dagger: '#bbdeef' };
+const SHOT_MAGIC = { fire: 1, bolt: 1, holy: 1, thorn: 1, shade: 1 };
 function updateShots(dt) {
   for (let i = G.shots.length - 1; i >= 0; i--) {
     const s = G.shots[i];
@@ -814,7 +1036,7 @@ function updateShots(dt) {
     if (!dead && s.enemy) {   // projétil inimigo: cada aparelho confere só o seu herói e avisa o outro quando acerta
       if (dist(s.x, s.y, P.x, P.y) < s.r + P.r - 1 && hurtPlayer(gapDmg(s.dmg, s.lvl), s.x - s.vx * 0.02, s.y - s.vy * 0.02, 170)) { dead = true; Net.ev('sx', s.id); }
     } else if (!dead) {
-      if (s.kind !== 'arrow' && Math.random() < 0.8) part({ k: 'spark', x: s.x, y: s.y, z: 16, vx: rand(-20, 20), vy: rand(-20, 20), vz: rand(-10, 30), g: 0, life: 0.3, max: 0.3, size: rand(3, 5), color: col });
+      if (s.kind !== 'arrow' && s.kind !== 'dagger' && Math.random() < 0.8) part({ k: 'spark', x: s.x, y: s.y, z: 16, vx: rand(-20, 20), vy: rand(-20, 20), vz: rand(-10, 30), g: 0, life: 0.3, max: 0.3, size: rand(3, 5), color: col });
       if (s.ghost) {   // projétil do parceiro: aqui é só o desenho; o dano é contado no aparelho dele
         for (const e of G.enemies) {
           if (e.dead || dist(s.x, s.y, e.x, e.y) > s.r + e.r) continue;
@@ -829,8 +1051,8 @@ function updateShots(dt) {
         if (dead) break;
         if (e.dead || dist(s.x, s.y, e.x, e.y) > s.r + e.r) continue;
         if (s.pierce) { if (s.hit.has(e.id)) continue; s.hit.add(e.id); }
-        const magic = s.kind === 'fire' || s.kind === 'bolt';
-        damageEnemy(e, s.dmg, s.x - s.vx * 0.02, s.y - s.vy * 0.02, { spell: magic, color: col, kb: s.pierce ? 300 : s.heavy ? 280 : 200 });
+        const dealt = damageEnemy(e, s.dmg, s.x - s.vx * 0.02, s.y - s.vy * 0.02, { spell: !!SHOT_MAGIC[s.kind], color: col, kb: s.pierce ? 300 : s.heavy ? 280 : 200 });
+        if (s.drain && dealt) healSelf(Math.max(1, Math.round(dealt * s.drain)));   // Toque Sombrio
         if (s.aoe) {
           for (const o of G.enemies) if (o !== e && !o.dead && dist(s.x, s.y, o.x, o.y) < s.aoe + o.r) damageEnemy(o, s.dmg * 0.6, s.x, s.y, { spell: true, color: col, kb: 200 });
           hitBarrels(s.x, s.y, s.aoe);
@@ -849,8 +1071,8 @@ function updateHazards(dt) {
     if (h.owner && h.owner.dead) { G.hazards.splice(i, 1); continue; }
     h.t += dt;
     if (h.t >= h.dur) {
-      ringFx(h.x, h.y, h.r, h.ash ? '#ff7a3c' : PAL.potion);
-      burst(h.x, h.y, 10, h.ash ? '#ff9a3c' : '#8f9bb3', 230, 8);
+      ringFx(h.x, h.y, h.r, h.ash ? '#ff7a3c' : h.tox ? '#93d349' : PAL.potion);
+      burst(h.x, h.y, 10, h.ash ? '#ff9a3c' : h.tox ? '#93d349' : '#8f9bb3', 230, 8);
       shakeAt(h.x, h.y, 7); sfxAt(h.x, h.y, 'slam');
       if (dist(P.x, P.y, h.x, h.y) < h.r + 4) hurtPlayer(gapDmg(h.dmg, h.lvl), h.x, h.y, h.kb || 300);
       G.hazards.splice(i, 1);
@@ -1105,7 +1327,7 @@ function serialize() {
   };
 }
 // Mundo de uma jornada que ainda não começou (para quem entra na sala de outro jogador sem ter jornada própria)
-const freshWorld = () => ({ v: 2, flags: { key: false, door: false, ogro: false, boss: false }, quest: { step: 0, n: 0 }, chests: {}, ways: {}, respawn: { x: 14.5 * TILE, y: 33.5 * TILE }, stats: { kills: 0, deaths: 0, time: 0 }, tomeIdx: 0 });
+const freshWorld = () => ({ v: 2, flags: { key: false, door: false, ogro: false, boss: false, lodo: false, rei: false }, quest: { step: 0, n: 0 }, chests: {}, ways: {}, respawn: { x: 14.5 * TILE, y: 33.5 * TILE }, stats: { kills: 0, deaths: 0, time: 0 }, tomeIdx: 0 });
 function saveGame() {
   try {
     let s = serialize();
@@ -1120,12 +1342,13 @@ function saveGame() {
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 2 && s.p) return s; } catch (e) { } return null; }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
 function resetState() {
-  G.flags = { key: false, door: false, ogro: false, boss: false };
+  G.flags = { key: false, door: false, ogro: false, boss: false, lodo: false, rei: false };
+  G.finale = 0;
   G.quest = { step: 0, n: 0 }; G.chests = {}; G.ways = {};
   G.respawn = { x: 14.5 * TILE, y: 33.5 * TILE };
   G.stats = { kills: 0, deaths: 0, time: 0 };
   G.tomeIdx = 0; G.hitstop = 0; G.shake = 0; G.slow = 0; G.deathT = 0; G.victoryT = 0; G.near = null;
-  G.riseT = 0; G.qk = [0, 0];
+  G.riseT = 0; G.qk = [0, 0]; G.allies = [];
 }
 // Jogo salvo na versão de 6 etapas entra na trilha nova pelo trecho equivalente
 function migrateQuest(s) {
@@ -1174,6 +1397,7 @@ function update(dt) {
   updatePlayer(dt);
   if (P.dead && G.riseT > 0) G.riseT -= dt;
   if (Net.guest) Net.guestWorld(dt); else updateWorld(dt);   // no aparelho do convidado os inimigos vêm prontos do anfitrião
+  updateAllies(dt);
   updateShots(dt); updateHazards(dt);
   updatePickups(dt);
   updateFx(dt);

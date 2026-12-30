@@ -16,16 +16,16 @@
    ============================================================ */
 
 const NET = {
-  proto: 1,                      // muda quando as mensagens mudam: aparelhos com versões diferentes do jogo não se misturam
+  proto: 2,                      // muda quando as mensagens mudam: aparelhos com versões diferentes do jogo não se misturam
   prefix: 'brasas-aldervane-',   // nome da sala no serviço de apresentação = prefixo + código
   peer: {},                      // opções do PeerJS (vazio = serviço público padrão)
   stateHz: 15, snapHz: 12,       // envios por segundo: herói do convidado · mundo do anfitrião
   quiet: 4, drop: 15, away: 180  // segundos sem notícia: aviso na tela · ligação dada como perdida · tolerância com o jogo fora da tela
 };
 const ROOM_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sem I, O, 0 e 1, que se confundem
-const E_STATES = ['idle', 'chase', 'hop', 'rest', 'windup', 'lunge', 'recover', 'circle', 'slamWind', 'chargeWind', 'charge', 'sweepWind', 'shardWind', 'blinkOut', 'blinkIn', 'ashWind', 'fade', 'appear'];
+const E_STATES = ['idle', 'chase', 'hop', 'rest', 'windup', 'lunge', 'recover', 'circle', 'slamWind', 'chargeWind', 'charge', 'sweepWind', 'shardWind', 'blinkOut', 'blinkIn', 'ashWind', 'fade', 'appear', 'leapWind', 'leap', 'spitWind'];
 const E_TYPES = Object.keys(ENEMIES);
-const SHOT_KINDS = ['arrow', 'bolt', 'fire', 'pierce', 'shard'];
+const SHOT_KINDS = ['arrow', 'bolt', 'fire', 'pierce', 'shard', 'holy', 'thorn', 'shade', 'dagger', 'glob'];
 const ITEM_MODELS = ['Espada', 'Machado', 'Escudo', 'Gema'];
 const NET_ERR = {
   'peer-unavailable': 'Sala não encontrada. Confira o código com o seu parceiro.',
@@ -49,7 +49,7 @@ const netItem = it => [it.slot, it.tier, it.rar, +(it.q == null ? 0.5 : it.q).to
 let _netItemSeq = 0;
 function cleanItem(a) {
   if (!Array.isArray(a) || typeof a[0] !== 'string' || !Object.prototype.hasOwnProperty.call(ITEM_NAMES, a[0])) return null;
-  const slot = a[0], tier = nint(a[1], 1, 3, 1), rar = nint(a[2], 0, 2, 0), q = nnum(a[3], 0, 1, 0.5), names = ITEM_NAMES[slot][tier - 1];
+  const slot = a[0], tier = nint(a[1], 1, 3, 1), rar = nint(a[2], 0, 3, 0), q = nnum(a[3], 0, 1, 0.5), names = rar >= 3 ? LEGEND_NAMES[slot] : ITEM_NAMES[slot][tier - 1];
   let name, model;
   if (slot === 'arma') { const f = names.find(n => n[0] === a[4]) || names[0]; name = f[0]; model = f[1]; }
   else { name = names.includes(a[4]) ? a[4] : names[0]; model = slot === 'armadura' ? 'Escudo' : 'Gema'; }
@@ -93,7 +93,7 @@ const Net = {
   },
   hazard(h) {
     if (!M.on) return;
-    this.ev('hz', h.id, Math.round(h.x), Math.round(h.y), h.r, +h.dur.toFixed(2), +h.dmg.toFixed(1), h.lvl || 1, h.kb || 0, h.ash ? 1 : 0, h.owner ? h.owner.id : 0);
+    this.ev('hz', h.id, Math.round(h.x), Math.round(h.y), h.r, +h.dur.toFixed(2), +h.dmg.toFixed(1), h.lvl || 1, h.kb || 0, h.ash ? 1 : h.tox ? 2 : 0, h.owner ? h.owner.id : 0);
   },
   // o parceiro apanhou um item caído (quem decide é o anfitrião)
   give(p) {
@@ -110,15 +110,29 @@ const Net = {
     if (!M.on) return;
     this.ev('k', e.id, Math.round(e.x), Math.round(e.y), E_TYPES.indexOf(e.type), +base.toFixed(1), e.lvl, mine ? 0 : 1);
     if (e.def.boss && e.dmgBy) {   // quanto do chefe cada um derrubou
-      const tot = e.dmgBy[0] + e.dmgBy[1] || 1, mineP = Math.round(e.dmgBy[0] / tot * 100), name = e.def.name.split(',')[0];
-      this.bossTally(name, mineP); this.ev('bs', name, 100 - mineP);
+      const tot = e.dmgBy[0] + e.dmgBy[1] || 1, mineP = Math.round(e.dmgBy[0] / tot * 100), name = e.def.name.split(',')[0], prize = 20 + 10 * e.lvl;
+      this.bossTally(name, mineP, prize); this.ev('bs', name, 100 - mineP, prize);
     }
   },
-  bossTally(name, mineP) { UI.toast(name + ' caiu. Dano na luta: você ' + mineP + '% · parceiro ' + (100 - mineP) + '%.', 'gold'); },
-  tally(name, qk) {
+  /* Destaque: quem rende mais leva um prêmio em ouro e uma estrela no placar.
+     Na missão de caça vale o número de abates; no chefe, a parte do dano. Empate não premia ninguém. */
+  star(won, prize, what) {
+    if (won) { this.score.stars++; P.gold += prize; UI.toast('Destaque ' + what + ': você! +' + prize + ' de ouro.', 'gold'); Sfx.play('coin'); sparkle(P.x, P.y, 12, PAL.gold); }
+    else UI.toast('Destaque ' + what + ': o seu parceiro.');
+  },
+  bossTally(name, mineP, prize) {
+    UI.toast(name + ' caiu. Dano na luta: você ' + mineP + '% · parceiro ' + (100 - mineP) + '%.', 'gold');
+    if (prize && mineP !== 50) this.star(mineP > 50, prize, 'da luta');
+  },
+  missionTally(mine, mate, prize) {
+    UI.toast('Abates na missão: você ' + mine + ' · parceiro ' + mate + '.');
+    if (prize && mine !== mate) this.star(mine > mate, prize, 'da missão');
+  },
+  tally(name, qk, lvl) {
     if (!M.on) return;
-    UI.toast('Abates na missão: você ' + qk[0] + ' · parceiro ' + qk[1] + '.');
-    this.ev('ms', qk[1], qk[0]);
+    const prize = 10 + 5 * (lvl || 1);
+    this.missionTally(qk[0], qk[1], prize);
+    this.ev('ms', qk[1], qk[0], prize);
   },
 
   /* ----- abrir, entrar e sair ----- */
@@ -150,7 +164,7 @@ const Net = {
   open() {
     if (typeof Peer === 'undefined') { this.err = NET_ERR.lib; this.changed(); return; }
     this.shutdown();
-    this.role = 'host'; this.status = 'opening'; this.err = ''; this.tries = 0; this.score = { dmg: 0, kills: 0, falls: 0 };
+    this.role = 'host'; this.status = 'opening'; this.err = ''; this.tries = 0; this.score = { dmg: 0, kills: 0, falls: 0, stars: 0 };
     this.tryOpen(); this.changed();
   },
   tryOpen() {
@@ -189,7 +203,7 @@ const Net = {
     if (typeof Peer === 'undefined') { this.err = NET_ERR.lib; this.changed(); return; }
     this.shutdown();
     this.role = 'guest'; this.status = 'joining'; this.err = ''; this.code = roomCode(code); this.hero = hero; this.rejoin = false;
-    this.score = { dmg: 0, kills: 0, falls: 0 }; this.paid.clear();
+    this.score = { dmg: 0, kills: 0, falls: 0, stars: 0 }; this.paid.clear();
     this.dial(); this.changed();
   },
   dial() {
@@ -310,7 +324,7 @@ const Net = {
     const again = this.rejoin && G.state !== 'title';
     resetState(); resetMate(); this.reps.clear();
     const f = w.flags || {};
-    G.flags = { key: !!f.key, door: !!f.door, ogro: !!f.ogro, boss: !!f.boss };
+    G.flags = { key: !!f.key, door: !!f.door, ogro: !!f.ogro, boss: !!f.boss, lodo: !!f.lodo, rei: !!f.rei };
     setStep(nint(w.step, 0, QUESTS.length - 1, 0), true); G.quest.n = nint(w.n, 0, 99, 0);
     for (const c of CHESTS) if (Array.isArray(w.chests) && w.chests.includes(c.id)) G.chests[c.id] = 1;
     for (const s of WAYSTONES) if (Array.isArray(w.ways) && w.ways.includes(s.id)) G.ways[s.id] = 1;
@@ -334,8 +348,10 @@ const Net = {
 
   /* ----- estado dos heróis ----- */
   self() {
-    const f = (P.dead ? 1 : 0) | (G.state !== 'play' ? 2 : 0) | (P.moving ? 4 : 0) | (P.inv > 0 && !P.dead ? 8 : 0) | (P.bag.length >= BAG_SIZE ? 16 : 0) | (P.potions >= POTION_MAX ? 32 : 0);
-    return [Math.round(P.x), Math.round(P.y), +P.aim.toFixed(2), Math.ceil(P.hp), G.ps.maxHp, P.lvl, f, Math.round(this.score.dmg), this.score.kills, this.score.falls];
+    const f = (P.dead ? 1 : 0) | (G.state !== 'play' ? 2 : 0) | (P.moving ? 4 : 0) | (P.inv > 0 && !P.dead ? 8 : 0) | (P.bag.length >= BAG_SIZE ? 16 : 0) | (P.potions >= POTION_MAX ? 32 : 0) | (P.hideT > 0 && !P.dead ? 64 : 0);
+    const al = [];   // aliados deste herói (lobo, sombra): o parceiro só desenha
+    for (const a of G.allies) al.push(E_TYPES.indexOf(a.type), Math.round(a.x), Math.round(a.y), Math.round(clamp(a.hp / a.maxHp, 0, 1) * 100), Math.round(a.ang * 100), (a.kind === 'shade' ? 1 : 0) | (a.moving ? 2 : 0) | (a.strikeT > 0 ? 4 : 0));
+    return [Math.round(P.x), Math.round(P.y), +P.aim.toFixed(2), Math.ceil(P.hp), G.ps.maxHp, P.lvl, f, Math.round(this.score.dmg), this.score.kills, this.score.falls, al, this.score.stars];
   },
   mateState(a, i) {
     if (!Array.isArray(a)) return;
@@ -345,8 +361,19 @@ const Net = {
     if (dist(M.x, M.y, x, y) > 260) { M.x = x; M.y = y; }   // voltou ao marco ou a ligação engasgou: não desliza pelo mapa
     M.aim = nnum(a[i + 2], -7, 7, M.aim); M.maxHp = nint(a[i + 4], 1, 99999, 1); M.hp = nnum(a[i + 3], 0, M.maxHp, 0); M.lvl = nint(a[i + 5], 1, 99, 1);
     const f = nint(a[i + 6], 0, 255, 0), was = M.dead;
-    M.dead = !!(f & 1); M.busy = !!(f & 2); M.moving = !!(f & 4); M.inv = f & 8 ? 0.2 : 0; M.bagFull = !!(f & 16); M.potFull = !!(f & 32);
-    M.score = [nint(a[i + 7], 0, 1e9, 0), nint(a[i + 8], 0, 1e6, 0), nint(a[i + 9], 0, 1e6, 0)];
+    M.dead = !!(f & 1); M.busy = !!(f & 2); M.moving = !!(f & 4); M.inv = f & 8 ? 0.2 : 0; M.bagFull = !!(f & 16); M.potFull = !!(f & 32); M.hide = !!(f & 64);
+    const al = Array.isArray(a[i + 10]) ? a[i + 10] : [], list = [];
+    for (let k = 0; k + 5 < al.length && list.length < 3; k += 6) {
+      const type = E_TYPES[al[k]]; if (!type) continue;
+      const x = nnum(al[k + 1], 0, MAP_W * TILE, 0), y = nnum(al[k + 2], 0, MAP_H * TILE, 0), old = M.allies[list.length];
+      const o = old && old.type === type ? old : { type, x, y, walk: 0, t: 0, strikeT: 0, maxHp: 1 };
+      o.nx = x; o.ny = y; if (dist(o.x, o.y, x, y) > 200) { o.x = x; o.y = y; }
+      o.hp = nnum(al[k + 3], 0, 100, 100) / 100; o.ang = nnum(al[k + 4], -1e4, 1e4, 0) / 100;
+      const b = nint(al[k + 5], 0, 7, 0); o.kind = b & 1 ? 'shade' : 'wolf'; o.moving = !!(b & 2); if (b & 4 && o.strikeT <= 0) o.strikeT = 0.2;
+      list.push(o);
+    }
+    M.allies = list;
+    M.score = [nint(a[i + 7], 0, 1e9, 0), nint(a[i + 8], 0, 1e6, 0), nint(a[i + 9], 0, 1e6, 0), nint(a[i + 11], 0, 999, 0)];
     if (M.dead && !was) { puff(M.x, M.y, 14, '#5b4a58'); UI.toast('Seu parceiro tombou.', 'warn'); M.swing = null; M.dashT = 0; M.spinT = 0; }
     if (!M.dead && was) { sparkle(M.x, M.y, 16, PAL.gold); UI.toast('Seu parceiro está de pé outra vez.'); }
   },
@@ -354,7 +381,8 @@ const Net = {
   mateAnim(dt) {
     const k = 1 - Math.exp(-16 * dt);
     M.x += (M.nx - M.x) * k; M.y += (M.ny - M.y) * k;
-    for (const key of ['hurtT', 'dashT', 'spinT', 'castT', 'novaT', 'inv']) if (M[key] > 0) M[key] -= dt;
+    for (const key of ['hurtT', 'dashT', 'spinT', 'castT', 'novaT', 'inv', 'rageT']) if (M[key] > 0) M[key] -= dt;
+    for (const o of M.allies) { o.x += (o.nx - o.x) * k; o.y += (o.ny - o.y) * k; o.t += dt; if (o.moving) o.walk += dt * 15; if (o.strikeT > 0) o.strikeT -= dt; }
     if (M.dashT <= 0) M.chargeHit = null;
     if (M.swing) { M.swing.t += dt; if (M.swing.t >= M.swing.dur) M.swing = null; }
     if (M.moving) M.walkT += dt;
@@ -362,7 +390,23 @@ const Net = {
   mateAct(a) {
     if (M.dead) return;
     switch (a[1]) {
-      case 'sw': { const heavy = !!a[3]; M.aim = nnum(a[2], -7, 7, M.aim); M.swing = { ang: M.aim, heavy, dir: a[4] < 0 ? -1 : 1, t: 0, dur: heavy ? 0.24 : 0.19, arc: heavy ? 2.7 : 2.0, reach: heavy ? 76 : 64 }; break; }
+      case 'sw': {
+        const heavy = !!a[3], w = CLASSES[M.cls].swing, i = heavy ? 1 : 0;
+        M.aim = nnum(a[2], -7, 7, M.aim);
+        M.swing = { ang: M.aim, heavy, dir: a[4] < 0 ? -1 : 1, t: 0, dur: w ? w.dur[i] : heavy ? 0.24 : 0.19, arc: w ? w.arc[i] : heavy ? 2.7 : 2.0, reach: w ? w.reach[i] : heavy ? 76 : 64 };
+        break;
+      }
+      // técnicas das classes novas: aqui só o efeito; o dano vem de quem usou
+      case 'qk': M.novaT = 0.3; ringFx(M.x, M.y, 115, PAL.gold); burst(M.x, M.y, 18, '#cdbfa2', 280, 20); sfxAt(M.x, M.y, 'boom'); shakeAt(M.x, M.y, 6); break;
+      case 'rg': M.rageT = 6; ringFx(M.x, M.y, 60, '#e62e60'); burst(M.x, M.y, 14, '#e62e60', 220, 22); sfxAt(M.x, M.y, 'roar'); break;
+      case 'hl': M.castT = 0.2; ringFx(M.x, M.y, 150, '#7fe08f'); sparkle(M.x, M.y, 10, '#7fe08f'); break;
+      case 'vn': puff(M.x, M.y, 14, '#27304a'); break;
+      case 'wf': M.castT = 0.2; break;
+      case 'sm': case 'rt': case 'cu': {
+        const x = nnum(a[2], 0, MAP_W * TILE, M.x), y = nnum(a[3], 0, MAP_H * TILE, M.y);
+        M.castT = 0.2; areaFx(x, y, a[1] === 'sm' ? 85 : a[1] === 'rt' ? 105 : 110, a[1] === 'sm' ? '#ffe08a' : a[1] === 'rt' ? '#93d349' : '#c47bff');
+        break;
+      }
       case 'da': M.dashDx = nnum(a[2], -1, 1, 0); M.dashDy = nnum(a[3], -1, 1, 1); M.dashT = 0.17; M.chargeHit = null; M.swing = null; break;
       case 'ch': M.dashDx = nnum(a[2], -1, 1, 0); M.dashDy = nnum(a[3], -1, 1, 1); M.dashT = 0.26; M.chargeHit = true; M.swing = null; break;
       case 'sp': M.spinT = 0.36; M.swing = null; break;
@@ -378,7 +422,7 @@ const Net = {
     const es = [];
     for (const e of G.act || []) {
       if (e.dead || es.length >= 11 * 48) continue;
-      const bits = (e.aggro ? 1 : 0) | (e.tgt === M ? 2 : 0) | (e.summoned ? 4 : 0) | (e.dizzy > 0 ? 8 : 0) | (e.phase === 2 ? 16 : 0) | (Math.round(clamp(e.alpha, 0, 1) * 7) << 5);
+      const bits = (e.aggro ? 1 : 0) | (e.tgt === M ? 2 : 0) | (e.summoned ? 4 : 0) | (e.dizzy > 0 ? 8 : 0) | (e.phase === 2 ? 16 : 0) | (Math.round(clamp(e.alpha, 0, 1) * 7) << 5) | (e.rootT > 0 ? 256 : 0) | (e.curseT > 0 ? 512 : 0);
       es.push(e.id, E_TYPES.indexOf(e.type), e.lvl, Math.round(e.x), Math.round(e.y), Math.max(1, Math.ceil(e.hp)), e.maxHp, Math.max(0, E_STATES.indexOf(e.state)),
         Math.round(clamp(e.t || 0, -9, 9) * 100), Math.round((e.ang || 0) * 100), bits);
     }
@@ -387,7 +431,7 @@ const Net = {
       if (pk.length >= 6 * 60) break;
       pk.push(p.id, p.kind === 'gold' ? 0 : p.kind === 'potion' ? 1 : 2, Math.round(p.x), Math.round(p.y), p.kind === 'item' ? Math.max(0, ITEM_MODELS.indexOf(p.item.model)) : 0, p.kind === 'item' ? p.item.rar : 0);
     }
-    const f = G.flags, fb = (f.key ? 1 : 0) | (f.door ? 2 : 0) | (f.ogro ? 4 : 0) | (f.boss ? 8 : 0);
+    const f = G.flags, fb = (f.key ? 1 : 0) | (f.door ? 2 : 0) | (f.ogro ? 4 : 0) | (f.boss ? 8 : 0) | (f.lodo ? 16 : 0) | (f.rei ? 32 : 0);
     return ['s', ++this.seq, this.self(), es, G.quest.step, G.quest.n, fb, G.bossRef && !G.bossRef.dead ? G.bossRef.id : 0, pk];
   },
   replica(id, type, lvl, x, y) {
@@ -419,8 +463,9 @@ const Net = {
       if (st !== e.state) { e.state = st; e.hitMe = false; }
       e.t = nnum(a[i + 8], -900, 900, 0) / 100;
       if (e.strikeT <= 0) e.ang = nnum(a[i + 9], -1e5, 1e5, 0) / 100;
-      const b = nint(a[i + 10], 0, 255, 0);
+      const b = nint(a[i + 10], 0, 1023, 0);
       e.aggro = !!(b & 1); e.tgt = b & 2 ? P : M; e.summoned = !!(b & 4); e.dizzy = b & 8 ? 0.3 : 0; e.phase = b & 16 ? 2 : 1; e.alpha = ((b >> 5) & 7) / 7;
+      e.rootT = b & 256 ? 0.3 : 0; e.curseT = b & 512 ? 0.3 : 0;
     }
     // quem saiu do retrato foi para longe ou voltou ao seu canto. Espera meio segundo antes de tirar da tela:
     // se foi abatido, a notícia do abate pode chegar logo depois do retrato, e a queda precisa aparecer.
@@ -429,8 +474,8 @@ const Net = {
     const step = nint(m[4], 0, QUESTS.length - 1, G.quest.step);
     if (step !== G.quest.step) { G.quest.step = step; G.quest.n = nint(m[5], 0, 99, 0); placeNpcs(true); stepNotice(); }
     else G.quest.n = nint(m[5], 0, 99, 0);
-    const fb = nint(m[6], 0, 15, 0);
-    G.flags.key = !!(fb & 1); G.flags.ogro = !!(fb & 4); G.flags.boss = !!(fb & 8);
+    const fb = nint(m[6], 0, 63, 0);
+    G.flags.key = !!(fb & 1); G.flags.ogro = !!(fb & 4); G.flags.boss = !!(fb & 8); G.flags.lodo = !!(fb & 16); G.flags.rei = !!(fb & 32);
     if (fb & 2) openDoor();
     const br = this.reps.get(nint(m[7], 0, 1e9, 0));
     if (br && !br.dead && br !== G.bossRef) { sfxAt(br.x, br.y, 'roar'); bossWarn(br); }
@@ -439,7 +484,7 @@ const Net = {
     for (const p of G.pickups) old.set(p.id, p);
     for (let i = 0; i + 5 < pk.length; i += 6) {
       const id = nint(pk[i], 1, 1e9, 0), k = pk[i + 1];
-      const p = old.get(id) || { id, t: 0, kind: k === 0 ? 'gold' : k === 1 ? 'potion' : 'item', amount: 0, item: { model: ITEM_MODELS[pk[i + 4]] || 'Gema', rar: nint(pk[i + 5], 0, 2, 0) } };
+      const p = old.get(id) || { id, t: 0, kind: k === 0 ? 'gold' : k === 1 ? 'potion' : 'item', amount: 0, item: { model: ITEM_MODELS[pk[i + 4]] || 'Gema', rar: nint(pk[i + 5], 0, 3, 0) } };
       p.x = nnum(pk[i + 2], 0, MAP_W * TILE, 0); p.y = nnum(pk[i + 3], 0, MAP_H * TILE, 0);
       list.push(p);
     }
@@ -456,6 +501,7 @@ const Net = {
       if (e.dead) { e.keepT -= dt; if (e.keepT <= 0) { this.reps.delete(id); gone = true; } continue; }
       const mx = (e.nx - e.x) * k, my = (e.ny - e.y) * k;
       e.x += mx; e.y += my; e.walk += Math.hypot(mx, my) * 0.085; e.t -= dt;
+      statusFx(e, dt);
       if (!live) continue;
       if (e.def.ai === 'hop') touchHit(e);
       else if (e.state === 'lunge') ramHit(e, 2, 1);
@@ -481,7 +527,7 @@ const Net = {
         const lag = Math.min(this.rtt / 2, 0.12), vx = nnum(a[5], -1200, 1200, 0), vy = nnum(a[6], -1200, 1200, 0);
         const s = { id: nint(a[1], -1e9, 1e9, 0), kind, enemy, x: nnum(a[3], 0, MAP_W * TILE, 0) + vx * lag, y: nnum(a[4], 0, MAP_H * TILE, 0) + vy * lag, vx, vy,
           life: nnum(a[7], 0, 4, 0.5) - lag, r: nnum(a[8], 2, 14, 6), pierce: !!(fl & 2), heavy: !!(fl & 4), dmg: nnum(a[10], 0, 999, 0), lvl: nint(a[11], 1, 99, 1), aoe: nnum(a[12], 0, 120, 0), ang: nnum(a[13], -7, 7, 0) };
-        if (!enemy) { s.ghost = true; M.castT = 0.16; M.aim = s.ang; sfxAt(s.x, s.y, kind === 'arrow' || kind === 'pierce' ? 'arrow' : kind === 'fire' ? 'fire' : 'bolt'); }
+        if (!enemy) { s.ghost = true; M.castT = 0.16; if (kind !== 'dagger') M.aim = s.ang; sfxAt(s.x, s.y, kind === 'arrow' || kind === 'pierce' || kind === 'thorn' || kind === 'dagger' ? 'arrow' : kind === 'fire' ? 'fire' : 'bolt'); }
         if (G.shots.length < 160) G.shots.push(s);
         return;
       }
@@ -494,6 +540,11 @@ const Net = {
         const away = !!a[1]; if (away === M.away) return;
         M.away = away;
         UI.toast(away ? 'Seu parceiro saiu da tela do jogo.' + (host ? '' : ' O mundo espera por ele.') : 'Seu parceiro voltou.', away ? 'warn' : '');
+        return;
+      }
+      case 'hp': {   // Luz Curativa da Clériga parceira: vale para o herói daqui se ele estiver por perto
+        const n = nint(a[1], 1, 9999, 0);
+        if (n && !P.dead && dist(P.x, P.y, nnum(a[2], 0, MAP_W * TILE, -9999), nnum(a[3], 0, MAP_H * TILE, -9999)) < 280) healSelf(Math.min(n, Math.round(G.ps.maxHp * 0.6)));
         return;
       }
       case 'pg': this.ev('pr', a[1]); return;
@@ -509,6 +560,11 @@ const Net = {
           return;
         }
         case 'adv': advanceTalk(nint(a[1], 0, QUESTS.length, -1)); return;
+        case 'fx': {   // Raízes ou Maldição lançadas pelo parceiro
+          const kind = a[1] === 0 ? 'root' : 'curse', dur = nnum(a[2], 0, 8, 0);
+          for (let i = 3; i < a.length && i < 27; i++) { const e = this.find(a[i]); if (e && !e.dead) setStatus(e, kind, dur); }
+          return;
+        }
       }
       return;
     }
@@ -519,12 +575,19 @@ const Net = {
         const e = this.reps.get(a[1]), x = e ? e.x : nnum(a[2], 0, MAP_W * TILE, P.x), y = e ? e.y : nnum(a[3], 0, MAP_H * TILE, P.y);
         if (e) { if (e.dead) return; e.dead = true; e.keepT = 1.2; e.aggro = false; }
         killFx(x, y, type);
-        if (a[7]) { G.stats.kills++; this.score.kills++; }
+        if (a[7]) {
+          G.stats.kills++; this.score.kills++;
+          const lvl = nint(a[6], 1, 99, 1);
+          if (!(e && e.allyHit)) pact(type, lvl, x, y, e ? e.maxHp : enemyStats(type, lvl).hp, e ? e.summoned : false);
+        }
         killXp(x, y, nnum(a[5], 0, 5000, 0), nint(a[6], 1, 99, 1));
-        if (ENEMIES[type].unique === 'boss') {
+        const u = ENEMIES[type].unique;
+        if (u === 'boss' || u === 'lodo' || u === 'rei') {
           for (const s of this.reps.values()) if (s.summoned && !s.dead) { s.dead = true; s.keepT = 1; puff(s.x, s.y, 8, '#6b6480'); }
           G.hazards = []; G.shots = G.shots.filter(s => !s.enemy);
-          G.slow = 1.8; G.victoryT = 3; G.shake = 16;
+          G.slow = 1.8; G.shake = 16;
+          const q = curStep();
+          if (ENEMIES[type].finale && (u === 'boss' || (q.t === 'boss' && q.unique === u))) { G.victoryT = 3; G.finale = ENEMIES[type].finale; }
         }
         return;
       }
@@ -537,7 +600,7 @@ const Net = {
       }
       case 'hz':
         if (G.hazards.length < 40) G.hazards.push({ id: nint(a[1], 1, 1e9, 0), x: nnum(a[2], 0, MAP_W * TILE, 0), y: nnum(a[3], 0, MAP_H * TILE, 0), r: nnum(a[4], 10, 200, 60), dur: nnum(a[5], 0.2, 4, 1),
-          dmg: nnum(a[6], 0, 999, 0), lvl: nint(a[7], 1, 99, 1), kb: nnum(a[8], 0, 600, 0), ash: !!a[9], owner: this.reps.get(a[10]) || null, t: Math.min(this.rtt / 2, 0.12) });
+          dmg: nnum(a[6], 0, 999, 0), lvl: nint(a[7], 1, 99, 1), kb: nnum(a[8], 0, 600, 0), ash: a[9] === 1, tox: a[9] === 2, owner: this.reps.get(a[10]) || null, t: Math.min(this.rtt / 2, 0.12) });
         return;
       case 'rw': {   // recompensa de missão: cada passo paga uma vez
         const i = nint(a[1], 0, QUESTS.length - 1, -1), q = QUESTS[i];
@@ -558,8 +621,8 @@ const Net = {
         return;
       }
       case 'wipe': G.shots = []; G.hazards = []; G.riseT = 0; UI.toast('Os dois caíram. Os inimigos se recompõem.', 'warn'); return;
-      case 'ms': UI.toast('Abates na missão: você ' + nint(a[1], 0, 999, 0) + ' · parceiro ' + nint(a[2], 0, 999, 0) + '.'); return;
-      case 'bs': if (typeof a[1] === 'string') this.bossTally(a[1].slice(0, 40), nint(a[2], 0, 100, 50)); return;
+      case 'ms': this.missionTally(nint(a[1], 0, 999, 0), nint(a[2], 0, 999, 0), nint(a[3], 0, 200, 0)); return;
+      case 'bs': if (typeof a[1] === 'string') this.bossTally(a[1].slice(0, 40), nint(a[2], 0, 100, 50), nint(a[3], 0, 400, 0)); return;
     }
   },
 

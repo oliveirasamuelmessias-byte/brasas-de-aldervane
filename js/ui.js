@@ -234,7 +234,22 @@ const ICON = {
   nova: '<circle cx="12" cy="12" r="3.500"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.800 2.800M16.200 16.200L19 19M19 5l-2.800 2.800M7.800 16.200L5 19"/>',
   fire: '<path d="M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3.200 2-4.200 0 2 1 3 2 3 0-3-1-5.300 1-9.300z"/>',
   volley: '<path d="M4 20L20 12M4 20L18 5M4 20L20 19"/><path d="M17 10.500l3 1.500-2 2.700M14.500 5.500L18 5l-.5 3.500M17 17l3 2-3 1.500"/>',
-  pierce: '<path d="M2 12h20M17 7l5 5-5 5"/><path d="M6 7v10M10 8.500v7"/>'
+  pierce: '<path d="M2 12h20M17 7l5 5-5 5"/><path d="M6 7v10M10 8.500v7"/>',
+  // classes novas: ataques
+  holy: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  thorn: '<path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15z"/><path d="M5 19L14 10"/>',
+  shade: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>',
+  // classes novas: técnicas
+  quake: '<path d="M12 3v8M8 7l4 4 4-4"/><path d="M3 15h18"/><path d="M6 21l2.500-3 3.500 3 3.500-3 2.500 3"/>',
+  rage: '<path d="M12 2l2 5.500L19.500 5l-2 5.500L22 12l-4.500 1.500 2 5.500-5.500-2.500L12 22l-2-5.500L4.500 19l2-5.500L2 12l4.500-1.500L4.500 5 10 7.500z"/>',
+  heal: '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/>',
+  smite: '<path d="M9 3h6l-1 11h-4z"/><path d="M5 20h14M8 17l-2 3M16 17l2 3M12 17v3"/>',
+  vanish: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><path d="M4 4l16 16"/>',
+  fan: '<path d="M12 12V3M12 12l6.400-6.400M12 12h9M12 12l6.400 6.400M12 12v9M12 12l-6.400 6.400M12 12H3M12 12L5.600 5.600"/>',
+  roots: '<path d="M12 3v9"/><path d="M12 12c-1 4-5 3-6 8M12 12c1 4 5 3 6 8M12 12c0 4-1 5 0 9"/>',
+  wolf: '<circle cx="6.500" cy="9.500" r="1.800"/><circle cx="12" cy="6.500" r="1.800"/><circle cx="17.500" cy="9.500" r="1.800"/><path d="M12 12c-3 0-5 3-5 5.500 0 2 2 2.500 5 2.500s5-.500 5-2.500C17 15 15 12 12 12z"/>',
+  drain: '<path d="M12 3c3 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 3-6.500 6-11z"/><path d="M9.500 14.500h5M12 12v5"/>',
+  curse: '<path d="M5 11a7 7 0 0 1 14 0c0 2.500-1 4-2.500 5v3h-9v-3C6 15 5 13.500 5 11z"/><circle cx="9.500" cy="11.500" r="1.300"/><circle cx="14.500" cy="11.500" r="1.300"/>'
 };
 const svg = k => '<svg viewBox="0 0 24 24">' + ICON[k] + '</svg>';
 
@@ -246,7 +261,7 @@ const UI = {
   toast(text, cls) {
     const box = $('toasts'), el = document.createElement('div');
     el.className = 'toast ' + (cls || ''); el.textContent = text; box.appendChild(el);
-    while (box.children.length > 4) box.firstChild.remove();
+    while (box.querySelectorAll('.toast').length > 4) box.querySelector('.toast').remove();   // o indicador de efeitos fica
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3200);
   },
   hurtFlash() { const h = $('hurt'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); },
@@ -277,6 +292,14 @@ const UI = {
     const qh = questHead(), low = P.lvl < qh.lvl;
     this.set('quest-name', 'text', qh.name); this.set('quest-lvl', 'hidden', !qh.lvl);
     if (qh.lvl) { this.set('quest-lvl', 'text', 'Nível ' + qh.lvl); if (this.cache.qlow !== low) { this.cache.qlow = low; $('quest-lvl').classList.toggle('low', low); } }
+    // efeitos com tempo: Fúria, Sumiço, aliados e a recarga do Pacto das Sombras
+    const fx = [], sec = v => Math.ceil(v) + ' s';
+    if (P.rageT > 0) fx.push('<b class="r">Fúria ' + sec(P.rageT) + '</b>');
+    if (P.hideT > 0) fx.push('<b class="h">Sumiço ' + sec(P.hideT) + '</b>');
+    for (const a of G.allies) fx.push('<b class="' + (a.kind === 'shade' ? 's' : 'w') + '">' + (a.kind === 'shade' ? 'Sombra ' : 'Lobo ') + sec(a.life) + '</b>');
+    if (P.cls === 'necromante') fx.push(P.pactCd > 0 ? '<b class="off">Pacto em ' + sec(P.pactCd) + '</b>' : '<b class="s">Pacto pronto</b>');
+    const fxs = P.dead ? '' : fx.join('');
+    if (this.cache.fx !== fxs) { this.cache.fx = fxs; const el = $('buffs'); el.innerHTML = fxs; el.hidden = !fxs; }
     for (const s of [1, 2]) {
       const sk = SKILLS[c['s' + s]], locked = P.lvl < SKILL_UNLOCK['s' + s], id = 'slot-s' + s, el = $(id);
       const st = locked ? 'locked' : P['cd' + s] > 0 ? 'cool' : P.mp < sk.cost ? 'nomana' : 'ok';
@@ -299,7 +322,15 @@ const UI = {
         this.set('mate-bar', 'hidden', false);
         this.set('mate-fill', 'width', pct(M.dead ? 0 : M.hp / M.maxHp));
         this.set('mate-note', 'text', M.dead ? 'caído' : M.away ? 'fora do jogo' : Net.quietOn ? 'sem sinal…' : M.busy ? 'em pausa' : 'parceiro');
+        // placar ao vivo: abates e destaques de cada um (você × parceiro)
+        const sc = Net.score, ms = M.score, lead = sc.stars !== ms[3] ? sc.stars - ms[3] : sc.kills - ms[1];
+        const sk = sc.kills + ':' + ms[1] + ':' + sc.stars + ':' + ms[3];   // dois blocos: em tela estreita quebram a linha entre eles
+        if (this.cache.msc !== sk) { this.cache.msc = sk; $('mate-score').innerHTML = '<span>Abates ' + sc.kills + ' × ' + ms[1] + '</span> <span>Destaques ' + sc.stars + ' × ' + ms[3] + '</span>'; }
+        const lk = lead > 0 ? 'win' : lead < 0 ? 'lose' : '';
+        if (this.cache.lead !== lk) { this.cache.lead = lk; $('mate-score').className = lk; }
+        this.set('mate-score', 'hidden', false);
       } else {
+        this.set('mate-score', 'hidden', true);
         const st = Net.status;
         this.set('mate-name', 'text', st === 'opening' ? 'Abrindo sala…' : st === 'waiting' ? 'Sala ' + Net.code : 'Sem ligação');
         this.set('mate-bar', 'hidden', true);
@@ -398,7 +429,8 @@ const UI = {
     return '<header><h2>Ficha do herói</h2><button class="x" data-do="close" aria-label="Fechar">×</button></header><div class="cols"><div>' +
       '<div class="hero"><img src="' + (window.THUMBS ? THUMBS[c.model] : '') + '" alt=""><div><h3>' + c.name + '</h3><p>Nível ' + P.lvl + ' · ' + P.xp + ' / ' + need + ' XP</p><p class="gold"><i class="coin"></i>' + P.gold + '</p></div></div>' +
       '<h4>Atributos' + (P.pts > 0 ? ' <em class="pts">' + P.pts + ' ponto' + (P.pts > 1 ? 's' : '') + ' para gastar</em>' : '') + '</h4><ul class="attrs">' + attrs + '</ul>' +
-      '<ul class="stats">' + stats + '</ul><h4>Técnicas</h4><ul class="skills">' + skills + '</ul></div><div>' +
+      '<ul class="stats">' + stats + '</ul><h4>Técnicas</h4><ul class="skills">' + skills + '</ul>' +
+      (c.passive ? '<h4>Dom da classe</h4><p class="passive"><b>' + c.passive[0] + '.</b> ' + c.passive[1] + (P.cls === 'necromante' && P.pactCd > 0 ? ' <em>Pronto em ' + Math.ceil(P.pactCd) + ' s.</em>' : '') + '</p>' : '') + '</div><div>' +
       '<h4>Equipado</h4><ul class="items">' + equip + '</ul><h4>Bolsa <small>' + P.bag.length + ' / ' + BAG_SIZE + '</small></h4><ul class="items">' + bag + '</ul>' +
       '<p class="hint">Épico vale mais que Raro, e Raro vale mais que Comum. O número de Poder resume a força de cada item; as setas comparam com o que está equipado.</p></div></div>';
   },
@@ -419,7 +451,8 @@ const UI = {
   scoreHtml() {
     const me = Net.score, mt = M.score;
     const row = (label, a, b, low) => '<li><span>' + label + '</span><b' + ((low ? a < b : a > b) ? ' class="win"' : '') + '>' + a + '</b><b' + ((low ? b < a : b > a) ? ' class="win"' : '') + '>' + b + '</b></li>';
-    return '<h4>Placar da dupla</h4><ul class="score"><li class="head"><span></span><b>Você</b><b>Parceiro</b></li>' + row('Dano causado', Math.round(me.dmg), mt[0]) + row('Abates', me.kills, mt[1]) + row('Quedas', me.falls, mt[2], true) + '</ul>';
+    return '<h4>Placar da dupla</h4><ul class="score"><li class="head"><span></span><b>Você</b><b>Parceiro</b></li>' + row('Dano causado', Math.round(me.dmg), mt[0]) + row('Abates', me.kills, mt[1]) + row('Destaques', me.stars, mt[3]) + row('Quedas', me.falls, mt[2], true) + '</ul>' +
+      '<p class="hint">Destaque: quem abate mais numa missão de caça, ou causa mais dano num chefe, leva um prêmio em ouro.</p>';
   },
   coopHtml() {
     if (Net.guest) return this.scoreHtml() + '<p class="hint">Você está na sala ' + esc(Net.code) + ', na jornada do seu parceiro. O herói e tudo o que ele ganhar são seus.</p>';
@@ -493,7 +526,9 @@ const UI = {
   },
   html_victory() {
     const s = G.stats, m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
-    return '<header><h2>Morvath enfim descansa</h2></header><p class="say">As brasas se apagam sobre Aldervane. Volte à Anciã Ysolde quando quiser, ou continue explorando.</p>' +
+    const end = G.finale === 2;   // 1: fim do primeiro capítulo (Morvath) · 2: fim da jornada (Hrimgar)
+    return (end ? '<header><h2>Aldervane em paz</h2></header><p class="say">O pântano respira e a serra se calou: não sobrou brasa acesa. Leve a notícia à Anciã Ysolde, na vila.</p>'
+      : '<header><h2>Morvath enfim descansa</h2></header><p class="say">As brasas se apagam sobre Aldervane, mas a sombra do Barão deixou filhotes. Volte à Anciã Ysolde: ela sabe para onde a estrada continua.</p>') +
       '<ul class="stats wide"><li><span>Tempo de jornada</span><b>' + m + ' min ' + String(sec).padStart(2, '0') + ' s</b></li><li><span>Inimigos derrotados</span><b>' + s.kills + '</b></li><li><span>Quedas</span><b>' + s.deaths + '</b></li><li><span>Nível alcançado</span><b>' + P.lvl + '</b></li></ul>' + (M.on ? this.scoreHtml() : '') +
       '<div class="stack"><button class="btn" data-do="close">Continuar explorando</button></div>';
   },
@@ -508,9 +543,8 @@ const UI = {
   },
   showClasses() {
     const bar = (label, v) => '<li><span>' + label + '</span><i style="--v:' + v + '"></i></li>';
-    const meta = { cavaleiro: [5, 3, 2], mago: [2, 5, 4], arqueiro: [3, 4, 5] };
     $('class-cards').innerHTML = Object.keys(CLASSES).map(id => {
-      const c = CLASSES[id], m = meta[id];
+      const c = CLASSES[id], m = c.meta;
       return '<button class="card" data-cls="' + id + '"><img src="' + (window.THUMBS ? THUMBS[c.model] : '') + '" alt=""><h3>' + c.name + '</h3><p>' + c.desc + '</p>' +
         '<ul class="pips">' + bar('Resistência', m[0]) + bar('Dano', m[1]) + bar('Alcance', m[2]) + '</ul>' +
         '<p class="tech"><span>' + svg(c.s1) + SKILLS[c.s1].name + '</span><span>' + svg(c.s2) + SKILLS[c.s2].name + '</span></p><em>Jogar</em></button>';

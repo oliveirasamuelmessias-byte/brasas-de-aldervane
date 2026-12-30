@@ -4,6 +4,7 @@
    (Sem nada de desenho aqui: quem desenha é o render3d.js.)
    O mapa é gerado por código (determinístico): vila a oeste,
    bosque cortado por um rio, ruínas a leste e a cripta ao sul.
+   Segundo capítulo: pântano a sudoeste e serra nevada a noroeste.
    ============================================================ */
 
 const World = {
@@ -15,6 +16,12 @@ const World = {
   start: { x: 12.5 * TILE, y: 33.5 * TILE }
 };
 
+// Biomas do segundo capítulo. Vale também para a mata em volta das clareiras (cor do chão e tipo de árvore).
+function biomeAt(tx, ty) {
+  if (ty >= 44 && tx <= 58) return 'pantano';
+  if (ty <= 19 && tx <= 35) return 'serra';
+  return null;
+}
 const tIdx = (x, y) => y * MAP_W + x;
 const inMap = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H;
 const groundAt = (x, y) => inMap(x, y) ? World.ground[tIdx(x, y)] : G_FOREST;
@@ -51,8 +58,10 @@ function genWorld() {
         if (dx * dx + dy * dy < 1 + n) open(x, y, ground);
       }
   }
-  // Estrada de terra com margem de grama
-  function road(pts) {
+  // Estrada de terra com margem de grama. Nas trilhas do pântano e da serra o chão é o do lugar,
+  // e onde a trilha cruza uma poça ela vira passarela de tábuas.
+  function road(pts, ground, margin) {
+    ground = ground == null ? G_DIRT : ground; margin = margin == null ? G_GRASS : margin;
     for (let i = 0; i < pts.length - 1; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
       const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
@@ -62,13 +71,14 @@ function genWorld() {
           const tx = Math.round(x + ox), ty = Math.round(y + oy);
           if (!inb(tx, ty)) continue;
           const d = Math.hypot(tx - x, ty - y);
-          if (d <= 2.9 + (hash2(tx, ty) - 0.5) && b[tIdx(tx, ty)] === B_TREE) open(tx, ty, G_GRASS);
-          if (d <= 1.15) { b[tIdx(tx, ty)] = B_NONE; g[tIdx(tx, ty)] = G_DIRT; }
+          if (d <= 2.9 + (hash2(tx, ty) - 0.5) && b[tIdx(tx, ty)] === B_TREE) open(tx, ty, margin);
+          if (d <= 1.15) { const i = tIdx(tx, ty); b[i] = B_NONE; g[i] = ground !== G_DIRT && (g[i] === G_WATER || g[i] === G_BRIDGE) ? G_BRIDGE : ground; }
         }
       }
     }
   }
   const rect = (x0, y0, x1, y1, fn) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) fn(x, y); };
+  const biomeGround = (x, y) => { const bi = biomeAt(x, y); return bi === 'pantano' ? G_MUD : bi === 'serra' ? G_SNOW : G_GRASS; };
 
   /* ----- Vila ----- */
   blob(14, 32, 11, 9, G_GRASS, 0.12);
@@ -127,10 +137,35 @@ function genWorld() {
   for (const [x, y] of [[68, 49], [68, 52], [78, 49], [78, 52], [89, 48], [93, 48], [89, 53], [93, 53], [85, 61], [97, 61], [85, 65], [97, 65]]) put(x, y, B_PILLAR);
   for (let x = 72; x <= 74; x++) { put(x, 41, B_DOOR); World.doorTiles.push([x, 41]); }
 
-  /* ----- Casas e objetos da vila ----- */
-  const houses = [[7, 27, 4, 2, 0], [17, 26, 4, 2, 1], [6, 36, 4, 2, 2], [18, 37, 4, 2, 0]];
+  /* ----- Pântano das Brumas (sudoeste): clareiras de lama, poças e passarelas ----- */
+  road([[14, 38], [14, 44]]);                      // sai pelo sul da vila
+  road([[32, 39], [31, 44]]);                      // e pela lagoa
+  blob(17, 50, 5.5, 3.5, G_MUD);                   // cais do Nilo
+  blob(27, 55, 7.5, 5, G_MUD);                     // poças do lodo
+  blob(39, 53, 5.2, 3.8, G_MUD, 0.12);             // ilha da erveira
+  blob(46, 49, 6.5, 3.6, G_MUD);                   // ninho das bruxas
+  blob(50, 61, 7.5, 4.3, G_MUD, 0.14);             // poço da Mãe do Lodo
+  blob(8, 58, 4.5, 3.4, G_MUD);                    // recanto do baú
+  for (const [x, y, rx, ry] of [[25, 58, 1.9, 1.2], [31, 52, 1.5, 1.1], [22, 46, 2.4, 1.2], [34, 59, 2.2, 1.4], [44, 55, 1.5, 1.1],
+    [53, 53, 2.6, 1.3], [41, 63, 1.5, 1.3], [57, 58, 1.2, 1.8], [13, 62, 2, 1.3], [3, 55, 1.5, 2], [33, 47, 2, 1.2], [20, 60, 2.6, 1.5],
+    [34.5, 54.5, 1.1, 3], [43, 57.5, 1.2, 2.2]]) blob(x, y, rx, ry, G_WATER, 0.1);
+  for (const pts of [[[14, 44], [16, 48]], [[31, 44], [29, 51]], [[21, 51], [25, 53]], [[33, 55], [36, 54]], [[42, 52], [44, 50]], [[41, 56], [45, 59]], [[13, 52], [10, 56]]]) road(pts, G_MUD, G_MUD);
+
+  /* ----- Serra do Vigia (noroeste): neve, a torre e o trono de gelo ----- */
+  road([[14, 26], [14, 20]]);                      // sai pelo norte da vila
+  blob(12, 16, 5, 2.8, G_SNOW);                    // acampamento da Hilda
+  blob(23, 15, 6, 3, G_SNOW);                      // encosta dos lobos
+  blob(18, 6, 3.6, 2.6, G_SNOW, 0.12);             // torre do vigia
+  blob(30, 7, 4.5, 4.5, G_SNOW);                   // passo dos trolls
+  blob(7, 6, 5.5, 3.8, G_SNOW, 0.14);              // trono de Hrimgar
+  for (const pts of [[[14, 20], [13, 18]], [[16, 16], [18, 15]], [[21, 12], [19, 9]], [[21, 6], [26, 7]], [[10, 14], [8, 10]]]) road(pts, G_SNOW, G_SNOW);
+  for (const [x, y] of [[16, 3], [17, 3], [19, 3], [20, 3], [15, 4], [21, 4]]) put(x, y, B_WALL);   // o que restou da torre
+  for (const [x, y] of [[15, 5], [21, 5], [5, 4], [9, 4], [5, 8], [9, 8]]) put(x, y, B_PILLAR);      // pilares da torre e do trono
+
+  /* ----- Casas e objetos da vila (e a cabana da erveira, no pântano) ----- */
+  const houses = [[7, 27, 4, 2, 0], [17, 26, 4, 2, 1], [6, 36, 4, 2, 2], [18, 37, 4, 2, 0], [38, 50, 4, 2, 2]];
   for (const [hx, hy, w, h, v] of houses) {
-    rect(hx - 1, hy - 1, hx + w, hy + h + 1, (x, y) => { if (b[tIdx(x, y)] === B_TREE) open(x, y, G_GRASS); });
+    rect(hx - 1, hy - 1, hx + w, hy + h + 1, (x, y) => { if (b[tIdx(x, y)] === B_TREE) open(x, y, biomeAt(x, y) === 'pantano' ? G_MUD : G_GRASS); });
     rect(hx, hy, hx + w - 1, hy + h - 1, (x, y) => put(x, y, B_HOUSE));
     World.props.push({ kind: 'house', tx: hx, ty: hy, w, h, v });
   }
@@ -155,17 +190,23 @@ function genWorld() {
     if (g[i] === G_GRASS && x < 61 && openNeighbors(x, y) === 8) { if (h < 0.035) scatter.push([i, B_TREE]); else if (h < 0.06) scatter.push([i, B_ROCK]); }
     if (g[i] === G_STONE && openNeighbors(x, y) === 8 && h < 0.035) scatter.push([i, B_ROCK]);
   }
+  for (let y = 2; y < MAP_H - 2; y++) for (let x = 2; x < 59; x++) {   // troncos mortos no pântano, pinheiros e pedras na serra
+    const i = tIdx(x, y);
+    if (b[i] !== B_NONE || reserved.has(i) || (g[i] !== G_MUD && g[i] !== G_SNOW) || openNeighbors(x, y) !== 8) continue;
+    const h = hash2(x * 13 + 5, y * 17 + 3);
+    if (h < 0.045) scatter.push([i, B_TREE]); else if (h < 0.075) scatter.push([i, B_ROCK]);
+  }
   for (const [i, t] of scatter) b[i] = t;
 
   /* ----- Objetos interativos ocupam o ladrilho ----- */
   for (const o of [...CHESTS, ...WAYSTONES, ...NPCS.filter(n => !n.ghost)]) {   // fantasmas não bloqueiam o caminho
     for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const i = tIdx(o.tx + ox, o.ty + oy);
-      if (b[i] === B_TREE || b[i] === B_ROCK) { b[i] = B_NONE; if (g[i] === G_FOREST) g[i] = G_GRASS; }
+      if (b[i] === B_TREE || b[i] === B_ROCK) { b[i] = B_NONE; if (g[i] === G_FOREST) g[i] = biomeGround(o.tx + ox, o.ty + oy); }
     }
     b[tIdx(o.tx, o.ty)] = B_OBJ;
   }
-  for (const s of SPAWNS) { const i = tIdx(s[1], s[2]); if (b[i] === B_TREE || b[i] === B_ROCK) { b[i] = B_NONE; if (g[i] === G_FOREST) g[i] = G_GRASS; } }
+  for (const s of SPAWNS) { const i = tIdx(s[1], s[2]); if (b[i] === B_TREE || b[i] === B_ROCK) { b[i] = B_NONE; if (g[i] === G_FOREST) g[i] = biomeGround(s[1], s[2]); } }
 
   /* ----- Barris: só em chão livre, e nunca fechando uma passagem ----- */
   for (const [x, y] of BARRELS) {
@@ -276,13 +317,16 @@ const ZONES = {
   vila: { name: 'Vila de Aldervane', dark: 0, tier: 1 },
   bosque: { name: 'Bosque Sussurrante', dark: 0.1, tier: 1 },
   ruinas: { name: 'Ruínas da Fortaleza', dark: 0.24, tier: 2 },
-  cripta: { name: 'Cripta de Aldervane', dark: 0.8, tier: 3 }
+  cripta: { name: 'Cripta de Aldervane', dark: 0.8, tier: 3 },
+  pantano: { name: 'Pântano das Brumas', dark: 0.34, tier: 3 },
+  serra: { name: 'Serra do Vigia', dark: 0.04, tier: 3 }
 };
 function zoneAt(px, py) {
   const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
   const g = groundAt(tx, ty);
   if (g === G_CRYPT) return 'cripta';
   if (g === G_STONE) return 'ruinas';
+  if (g === G_MUD || g === G_SNOW || g === G_BRIDGE) { const bi = biomeAt(tx, ty); if (bi) return bi; }
   if (tx < 26) return 'vila';
   return 'bosque';
 }

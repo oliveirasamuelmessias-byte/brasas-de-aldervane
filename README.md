@@ -1,20 +1,35 @@
 # Brasas de Aldervane
 
-RPG de ação em 3D para jogar no navegador, de fantasia medieval e visto de cima. Versão 0.6, um protótipo curto, para jogar sozinho ou em dupla pela internet.
+RPG de ação em 3D para jogar no navegador, de fantasia medieval e visto de cima. Versão 0.7, em dois capítulos, para jogar sozinho ou em dupla pela internet.
 
 **Jogar agora:** https://oliveirasamuelmessias-byte.github.io/brasas-de-aldervane/
 
 ![Luta contra Grumak, o Carcereiro](lancamento/tela-5-grumak.png)
 
-O Barão Morvath recusou o próprio túmulo, e a sombra dele apodrece o bosque de Aldervane. Escolha entre Cavaleiro, Mago e Arqueiro, limpe o bosque, tome a chave do carcereiro e desça à cripta sob as ruínas.
+O Barão Morvath recusou o próprio túmulo, e a sombra dele apodrece o bosque de Aldervane. Escolha uma das oito classes, limpe o bosque, tome a chave do carcereiro e desça à cripta sob as ruínas. Depois a estrada continua: ao sul, o Pântano das Brumas; ao norte, a Serra do Vigia.
+
+## Classes
+
+| Classe | Como luta | Técnicas | Dom da classe |
+|---|---|---|---|
+| Cavaleiro | De perto, com espada e escudo | Redemoinho, Investida | Couraça: mais defesa |
+| Mago | De longe, frágil | Nova Arcana, Brasa | Fonte Arcana: a mana volta mais depressa |
+| Arqueiro | De longe, ligeiro | Rajada, Flecha Perfurante | Olho Vivo: mais acerto crítico |
+| Bárbaro | De perto, golpes largos e lentos | Terremoto, Fúria | Sangue Quente: quanto menos vida, mais dano (até +40%) |
+| Clériga | De longe, com luz | Luz Curativa (cura também o parceiro por perto), Castigo | Graça: recupera vida mesmo em luta |
+| Ladino | De perto, rápido | Sumiço (os inimigos o perdem de vista), Leque de Adagas | Golpe Certeiro: crítico mais forte |
+| Druida | De longe, com espinhos | Raízes (prendem os inimigos), Lobo Aliado | Pele de Casca: 12% menos dano recebido |
+| Necromante | De longe, com sombras | Toque Sombrio (suga vida), Maldição (o alvo recebe +30% de dano) | Pacto das Sombras |
+
+**Pacto das Sombras.** Quando o Necromante abate um inimigo comum com as próprias mãos, a sombra dele se levanta e luta ao lado do herói por 12 segundos, com 40% da vida e 45% do dano do inimigo. Só uma sombra por vez, e o pacto leva 30 segundos para voltar, contados desde que a sombra se ergue. Não ergue chefes, invocados nem inimigos mais de dois níveis acima do herói.
 
 ## Níveis, missões e itens
 
-- **Um degrau por vez.** São sete missões, uma para cada nível de 1 a 7, e cada região tem inimigos do nível da missão dela. A evolução é lenta de propósito: quem só corre atrás das missões chega um ou dois níveis abaixo delas, e quem limpa as regiões pelo caminho chega junto ou um nível abaixo. Para alcançar o nível do último chefe é preciso lutar além da trilha.
+- **Um degrau por vez.** São treze missões em dois capítulos. O primeiro vai do nível 1 ao 7, da vila até o Barão Morvath; o segundo vai do 6 ao 10, pelo pântano (Mãe do Lodo, nível 8) e pela serra (Hrimgar, nível 10). Cada região tem inimigos do nível da missão dela. A evolução é lenta de propósito: quem só corre atrás das missões chega um ou dois níveis abaixo delas, e quem limpa as regiões pelo caminho chega junto ou um nível abaixo. Para alcançar o nível do último chefe é preciso lutar além da trilha.
 - **XP pela diferença de nível.** Cada abate mostra o XP ganho. Inimigo abaixo do seu nível rende cada vez menos (70%, 45%, 25%, 10%); inimigo acima rende 10% a mais por nível. Os números do ritmo ficam juntos em `js/data.js`, na parte "progressão".
 - **Nível sobre a cabeça.** Todo inimigo mostra o nível (`Nv`). Acima do seu nível ele aguenta mais e bate mais forte; abaixo, cai depressa. Enfrentar um chefe antes da hora é possível, mas pesa.
-- **Gente no caminho.** Ysolde e o Guarda Tomé na vila, Mira na bifurcação do bosque, Ravi na ponte, a Irmã Célia no portão das ruínas e o espectro de Sir Aldric na cripta dão as missões, as recompensas e a direção do próximo passo. O ponto que pisca no mapa mostra para onde ir.
-- **Raridade manda.** Épico é sempre melhor que Raro, e Raro é sempre melhor que Comum, em armas, escudos e amuletos. O número de **Poder** resume a força de cada item, e as setas ▲ ▼ comparam com o que está equipado.
+- **Gente no caminho.** Ysolde e o Guarda Tomé na vila, Mira na bifurcação do bosque, Ravi na ponte, a Irmã Célia no portão das ruínas e o espectro de Sir Aldric na cripta; no segundo capítulo, o barqueiro Nilo e a erveira Dalva no pântano, a Capitã Hilda e o vigia Orin na serra. Eles dão as missões, as recompensas e a direção do próximo passo. O ponto que pisca no mapa mostra para onde ir.
+- **Raridade manda.** Lendário é sempre melhor que Épico, Épico é sempre melhor que Raro, e Raro é sempre melhor que Comum, em armas, escudos e amuletos. Os Lendários só aparecem no fim: com Hrimgar, no baú atrás do trono dele e na recompensa final. O número de **Poder** resume a força de cada item, e as setas ▲ ▼ comparam com o que está equipado.
 
 ## Jogo em dupla (beta)
 
@@ -30,7 +45,9 @@ Como funciona:
 - **Partilha.** O XP de cada abate vai inteiro para os dois, o ouro apanhado vale para os dois, e as recompensas de missão também. Item e poção ficam com quem pegou.
 - **O jogo não para.** Com um parceiro na sala, abrir a ficha, a loja ou o menu não pausa o mundo: o herói fica parado, não leva dano e os inimigos não o perseguem.
 - **Quedas.** Quem cai espera 5 segundos e volta no último marco de pedra. Em luta de chefe, só volta quando a luta termina; se os dois caem, os inimigos se recompõem.
-- **Placar da dupla.** O menu mostra dano causado, abates e quedas de cada um; ao fim de cada caçada e de cada chefe aparece quem fez mais.
+- **Placar da dupla.** O quadro do parceiro mostra, o tempo todo, os abates e os destaques de cada um (você × parceiro); o menu traz também o dano causado e as quedas.
+- **Destaque.** Quem abate mais numa missão de caça, ou causa mais dano num chefe, ganha uma estrela no placar e um prêmio em ouro só dele. Empate não premia ninguém.
+- **Classes que jogam juntas.** A Luz Curativa da Clériga cura o parceiro por perto, a Maldição do Necromante e as Raízes do Druida valem para os golpes dos dois, e as sombras e o lobo aparecem na tela do parceiro.
 - **Ligação.** Os dois aparelhos se ligam direto um ao outro (WebRTC, pela biblioteca PeerJS); um serviço público só apresenta um ao outro no começo. Passe o código só para quem você conhece. Em algumas redes de celular a ligação não fecha; nesse caso, tente pelo Wi-Fi. Se a ligação cair, o convidado tenta voltar sozinho e a sala continua aberta.
 
 ## Trilha sonora
@@ -44,9 +61,11 @@ A música é tocada por síntese na hora, sem arquivos de áudio: harpa e alaúd
 | Bosque | Bosque Sussurrante | lá dórico |
 | Ruínas | Pedras da Fortaleza | mi frígio |
 | Cripta | Sob as Ruínas | ré frígio |
-| Chefes | Fúria do Carcereiro e O Barão Sem Túmulo | ré e dó menor |
+| Pântano | Brumas do Pântano | sol menor |
+| Serra | Vento da Serra | mi menor |
+| Chefes | Fúria do Carcereiro, O Barão Sem Túmulo e O Rei da Serra | ré, dó e fá menor |
 
-No bosque, nas ruínas e na cripta, os tambores de guerra entram quando há inimigos atacando. A música tem botão próprio na tela de título e no menu de pausa, separado dos efeitos, e a escolha fica guardada. As partituras ficam em `js/music.js`, em texto simples.
+No bosque, nas ruínas, na cripta, no pântano e na serra, os tambores de guerra entram quando há inimigos atacando. A música tem botão próprio na tela de título e no menu de pausa, separado dos efeitos, e a escolha fica guardada. As partituras ficam em `js/music.js`, em texto simples.
 
 ## Controles
 
