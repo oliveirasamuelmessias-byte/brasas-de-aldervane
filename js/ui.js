@@ -538,8 +538,9 @@ const UI = {
   },
   html_victory() {
     const s = G.stats, m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
-    const end = G.finale === 2;   // 1: fim do primeiro capítulo (Morvath) · 2: fim da jornada (Hrimgar)
-    return (end ? '<header><h2>Aldervane em paz</h2></header><p class="say">O pântano respira e a serra se calou: não sobrou brasa acesa. Leve a notícia à Anciã Ysolde, na vila.</p>'
+    const f = G.finale;   // 1: fim do primeiro capítulo (Morvath) · 2: fim do segundo (Hrimgar) · 3: fim da jornada (Vorgrath)
+    return (f === 3 ? '<header><h2>O martelo se calou</h2></header><p class="say">Vorgrath esfriou na caldeira, e as fendas grandes param de nascer. Leve a notícia à Anciã Ysolde, na vila.</p>'
+      : f === 2 ? '<header><h2>A serra em silêncio</h2></header><p class="say">O pântano respira e a serra se calou. Leve a notícia à Anciã Ysolde, na vila: ela anda de olho no céu.</p>'
       : '<header><h2>Morvath enfim descansa</h2></header><p class="say">As brasas se apagam sobre Aldervane, mas a sombra do Barão deixou filhotes. Volte à Anciã Ysolde: ela sabe para onde a estrada continua.</p>') +
       '<ul class="stats wide"><li><span>Tempo de jornada</span><b>' + m + ' min ' + String(sec).padStart(2, '0') + ' s</b></li><li><span>Inimigos derrotados</span><b>' + s.kills + '</b></li><li><span>Quedas</span><b>' + s.deaths + '</b></li><li><span>Nível alcançado</span><b>' + P.lvl + '</b></li></ul>' + (M.on ? this.scoreHtml() : '') +
       '<div class="stack"><button class="btn" data-do="close">Continuar explorando</button></div>';

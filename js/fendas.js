@@ -194,7 +194,7 @@ function updateRifts(dt) {
     if (G.riftT <= 0) { G.riftT = rand(RIFT.gap[0], RIFT.gap[1]); openRift(); }
   }
   const q = curStep();   // missão de selar fenda: sempre há uma à altura por perto
-  if (q.t === 'rift' && !G.rifts.some(r => r.rank >= (q.rank || 0))) openRift({ rank: Math.max(q.rank || 0, riftTopRank()), near: q.at });
+  if (q.t === 'rift' && !G.rifts.some(r => r.q && !r.sealed)) { const r = openRift({ rank: q.rank || 0, near: q.at }); if (r) r.q = true; }
   for (const e of G.enemies) {   // monstros de um rompimento não ficam soltos para sempre
     if (!(e.spill > 0) || e.dead) continue;
     e.spill -= dt;

@@ -238,6 +238,28 @@ const FIGS = {
   dalva: { h: 1.39, c: 0.6, blob: 0.42, make: b => b.model('Druida', { s: HS, recolor: { '158562': '#8a4f2a', '93d349': '#ffb943', 'cf753b': '#f6ead0', 'a45030': '#6b4a3a' } }) },
   hilda: { h: 1.28, c: 0.6, blob: 0.44, make: b => b.model('Barbaro', { s: HS, recolor: { 'bd2042': '#14768f', 'ffe7b8': '#e6eef6', 'a45030': '#35405b' } }) },
   orin: { h: 1.2, c: 0.6, blob: 0.4, make: b => b.model('Arqueiro', { s: HS, glow: glowArq, recolor: { '158562': '#9aa3bd', 'bd2042': '#e6eef6', 'a45030': '#6f7896', 'cf753b': '#8f9bb3' } }) },
+  jussara: {
+    h: 1.2, c: 0.5, blob: 0.4, make: b => {
+      chibi(b, { torso: '#b8443c', arm: '#cf753b', head: '#cf753b', eye: '#ffe08a', leg: '#35405b', belt: '#e3c27a' });
+      b.add(box(0.5, 0.12, 0.5), '#14768f', { p: [0, 1.07, 0] });                                                // lenço na cabeça
+      b.add(cyl(0.025, 0.025, 1.5, 5), '#6b4a3a', { p: [0.42, 0.72, 0.1] }).add(cone(0.07, 0.26, 4), '#c2cbe0', { p: [0.42, 1.58, 0.1] });   // arpão
+    }
+  },
+  tobias: {
+    h: 1.2, c: 0.5, blob: 0.4, make: b => {
+      chibi(b, { torso: '#35405b', arm: '#35405b', head: '#ffe7b8', eye: '#45ffdc', leg: '#532939', belt: '#ffb943' });
+      b.add(cyl(0.27, 0.27, 0.1, 8), '#bd2042', { p: [0, 1.07, 0] });                                            // boné
+      b.add(box(0.14, 0.2, 0.14), '#ffe08a', { p: [0.42, 0.5, 0.12] }).add(box(0.18, 0.04, 0.18), '#532939', { p: [0.42, 0.62, 0.12] });   // lampião
+    }
+  },
+  ulla: {
+    h: 1.2, c: 0.5, blob: 0.42, make: b => {
+      chibi(b, { torso: '#6b4a3a', arm: '#cf753b', head: '#cf753b', eye: '#ffb943', leg: '#3a3437', belt: '#ffb943' });
+      b.add(box(0.5, 0.1, 0.5), '#bd2042', { p: [0, 1.06, 0] });                                                 // faixa na testa
+      b.add(cyl(0.03, 0.03, 0.8, 5), '#a45030', { p: [0.44, 0.6, 0.1] }).add(box(0.3, 0.18, 0.18), '#8f9bb7', { p: [0.44, 1.0, 0.1] });   // martelo
+    }
+  },
+  dimas: { h: 1.2, c: 0.6, blob: 0.4, make: b => b.model('Arqueiro', { s: HS, glow: glowArq, recolor: { '158562': '#7a3b2e', 'bd2042': '#ffb943', 'a45030': '#3a3437', 'cf753b': '#8f6a5a' } }) },
   sombrio: { h: 1.2, c: 0.6, blob: 0.4, make: b => b.model('Arqueiro', { s: HS, glow: glowArq, recolor: { '158562': '#4a3470', 'ffb943': '#ff5c8a', 'a45030': '#35405b', 'cf753b': '#532939', 'bd2042': '#773cc4', '532939': '#241c33' } }) },
   caido: { h: 1.33, c: 0.6, blob: 0.42, make: b => b.model('Cavaleiro', { s: HS, recolor: { '14768f': '#3b2f55', 'bbdeef': '#7d86a6', 'ffb943': '#9aa3bd', 'bd2042': '#4a3470', '45ffdc': '#ff4a5e', 'a45030': '#35405b', '532939': '#241c33' } }) },
   aparicao: { h: 1.5, c: 0.6, blob: 0.36, alpha: 0.8, hover: 0.16, make: b => b.model('Mago', { s: HS, recolor: { '773cc4': '#4f9fd0', 'ffb943': '#bbdeef', '532939': '#35405b', 'a45030': '#35405b', '45ffdc': '#e8ffff', 'bd2042': '#14768f', '35405b': '#2a5d7a' } }) },
@@ -735,6 +757,20 @@ function buildDynamics() {
     g.userData = { mat, mat2, ring, core, disc };
     return g;
   });
+  pools.qobj = new Pool(() => {   // objeto de missão: caixa de óleo ou veio de brasa-viva
+    const g = new THREE.Group(), crate = new THREE.Group(), vein = new THREE.Group();
+    const wood = new THREE.MeshLambertMaterial({ color: '#a8703a' }), band = new THREE.MeshLambertMaterial({ color: '#532939' }), glow = new THREE.MeshBasicMaterial({ color: '#ffb04a' }), rock = new THREE.MeshLambertMaterial({ color: '#3a3437' });
+    const bx = new THREE.Mesh(box(0.62, 0.5, 0.62), wood); bx.position.y = 0.25; bx.castShadow = true;
+    const b1 = new THREE.Mesh(box(0.66, 0.08, 0.66), band); b1.position.y = 0.42;
+    const b2 = new THREE.Mesh(box(0.66, 0.08, 0.66), band); b2.position.y = 0.1;
+    crate.add(bx, b1, b2);
+    const base = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34), rock); base.position.y = 0.12; base.scale.set(1.2, 0.6, 1.2); vein.add(base);
+    for (const [x, y, z, s, r] of [[0, 0.5, 0, 0.2, 0], [0.2, 0.36, 0.1, 0.13, 0.5], [-0.18, 0.34, -0.08, 0.12, -0.4]]) {
+      const c = new THREE.Mesh(new THREE.OctahedronGeometry(s), glow); c.position.set(x, y, z); c.scale.y = 1.8; c.rotation.z = r; vein.add(c);
+    }
+    g.add(crate, vein); g.userData = { crate, vein };
+    return g;
+  });
   pools.eslash = new Pool(() => new THREE.Mesh(new THREE.RingGeometry(0.62, 1, 18, 1, -1, 2).rotateX(-Math.PI / 2), decalMat('#ffc2d2', 0.6)));
 }
 
@@ -949,6 +985,17 @@ function syncPortals(t) {
     if (Math.random() < 0.25) part({ k: 'spark', x: it.x + rand(-16, 16), y: it.y + rand(-6, 6), z: rand(8, 70), vx: 0, vy: 0, vz: rand(20, 50), g: 0, life: 0.8, max: 0.8, size: 3.2, color: it.color });
   }
   pool.end();
+  const qp = pools.qobj; qp.begin();   // objetos de missão espalhados pelo chão
+  if (G.state !== 'title') for (const it of G.inter) {
+    if (it.kind !== 'qobj') continue;
+    const g = qp.next(), u = g.userData;
+    g.position.set(it.x * U, 0, it.y * U); g.rotation.y = it.i * 1.3;
+    u.crate.visible = it.obj === 'crate'; u.vein.visible = it.obj === 'vein';
+    if (dist(it.x, it.y, P.x, P.y) > 520) continue;
+    if (G.near !== it) tagAt(it, QOBJ[it.obj].name, 'npc', it.x, it.y, 1.25);
+    if (Math.random() < 0.1) part({ k: 'spark', x: it.x + rand(-12, 12), y: it.y + rand(-12, 12), z: rand(14, 40), vx: 0, vy: 0, vz: rand(20, 40), g: 0, life: 0.8, max: 0.8, size: 3, color: QOBJ[it.obj].color });
+  }
+  qp.end();
 }
 
 /* ---------- avisos de ataque ---------- */
@@ -1176,6 +1223,7 @@ function drawMinimap() {
       const x = X(it.x * U), y = Y(it.y * U);
       c.fillStyle = blink ? it.color : '#141128'; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 4, y); c.lineTo(x, y + 5); c.lineTo(x - 4, y); c.fill();
     }
+    else if (it.kind === 'qobj') { c.fillStyle = '#ffb943'; c.fillRect(X(it.x * U) - 1, Y(it.y * U) - 1, 3, 3); }   // objeto de missão
   }
   c.fillStyle = '#f6ead0';   // personagens do caminho
   for (const n of NPCS) c.fillRect(X(n.tx) - 1, Y(n.ty) - 1, 3, 3);

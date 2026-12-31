@@ -170,13 +170,13 @@ const ENEMIES = {
   caranguejo: { name: 'Caranguejo-Ferro',  lvl: 10, hp: 150, dmg: 23, spd: 150, r: 15, xp: 66,  gold: [10, 20],   aggro: 250, ai: 'lunge',  tier: 3 },
   afogado:   { name: 'Marujo Afogado',     lvl: 11, hp: 130, dmg: 27, spd: 104, r: 13, xp: 74,  gold: [12, 22],   aggro: 290, ai: 'melee',  tier: 3, reach: 54, windup: 0.46 },
   arpoador:  { name: 'Arpoador Afogado',   lvl: 11, hp: 92,  dmg: 26, spd: 96,  r: 12, xp: 78,  gold: [12, 22],   aggro: 380, ai: 'ranged', tier: 3, light: true, shotSpd: 520 },
-  corvane:   { name: 'Corvane, o Almirante Afogado', lvl: 12, hp: 2500, dmg: 37, spd: 96, r: 25, xp: 950, gold: [280, 340], aggro: 380, ai: 'boss', tier: 3, boss: true, unique: 'corv', brood: 'afogado', tide: true },
+  corvane:   { name: 'Corvane, o Almirante Afogado', lvl: 12, hp: 2500, dmg: 37, spd: 96, r: 25, xp: 950, gold: [280, 340], aggro: 320, ai: 'boss', tier: 3, boss: true, unique: 'corv', brood: 'afogado', tide: true },
   // Terceiro capítulo: Ermo de Cinzas
   // erupt: depois de cada machadada, o chão cospe lava em volta do herói · ember: o que o chefe larga queima em vez de envenenar
   diabrete:  { name: 'Diabrete de Brasa',  lvl: 12, hp: 120, dmg: 27, spd: 112, r: 13, xp: 84,  gold: [12, 24],   aggro: 260, ai: 'hop',    tier: 3, light: true, burst: 'ash' },
   salamandra: { name: 'Salamandra',        lvl: 12, hp: 110, dmg: 28, spd: 100, r: 13, xp: 88,  gold: [14, 24],   aggro: 360, ai: 'ranged', tier: 3, light: true, shot: 'fire', volley: 3, fan: 0.22, shotSpd: 330 },
   golem:     { name: 'Golem de Escória',   lvl: 13, hp: 460, dmg: 33, spd: 76,  r: 23, xp: 190, gold: [22, 36],   aggro: 320, ai: 'ogre',   tier: 3 },
-  vorgrath:  { name: 'Vorgrath, a Forja Viva', lvl: 14, hp: 3300, dmg: 41, spd: 84, r: 30, xp: 1400, gold: [380, 460], aggro: 360, ai: 'king', tier: 3, boss: true, unique: 'vorg', brood: 'diabrete', erupt: true, ember: true, finale: 3 },
+  vorgrath:  { name: 'Vorgrath, a Forja Viva', lvl: 14, hp: 3300, dmg: 41, spd: 84, r: 30, xp: 1400, gold: [380, 460], aggro: 320, ai: 'king', tier: 3, boss: true, unique: 'vorg', brood: 'diabrete', erupt: true, ember: true, finale: 3 },
   // Guardiões das fendas. O nível vem do grau da fenda; curve: vida, dano e XP = a + b × nível
   g_ossos:   { name: 'Guardião dos Ossos',  lvl: 5, hp: 495, dmg: 21, spd: 92, r: 22, xp: 190, gold: [40, 60], aggro: 420, ai: 'boss',  tier: 2, boss: true, guard: true, brood: 'esqueleto', curve: { hp: [120, 75], dmg: [13, 1.6], xp: [40, 30] } },
   g_gelo:    { name: 'Guardião do Gelo',    lvl: 8, hp: 720, dmg: 26, spd: 86, r: 26, xp: 280, gold: [60, 90], aggro: 420, ai: 'king',  tier: 3, boss: true, guard: true, brood: 'lobon', curve: { hp: [120, 75], dmg: [13, 1.6], xp: [40, 30] } },
@@ -229,11 +229,11 @@ const SPAWNS = [
 // Terceiro capítulo: a costa (níveis 10 e 11) e o ermo (12 e 13)
 SPAWNS.push(
   ['caranguejo', 36, 79, 10], ['caranguejo', 38, 81, 10], ['caranguejo', 40, 78, 10], ['caranguejo', 42, 81, 10], ['caranguejo', 44, 79, 10], ['caranguejo', 41, 82, 10],
-  ['afogado', 40, 87, 11], ['afogado', 44, 89, 11], ['afogado', 47, 87, 11], ['afogado', 49, 89, 11], ['arpoador', 42, 86, 11], ['arpoador', 46, 90, 11], ['arpoador', 50, 86, 11],
-  ['corvane', 54, 84, 12],
+  ['afogado', 40, 87, 11], ['afogado', 44, 89, 11], ['afogado', 45, 87, 11], ['afogado', 41, 89, 11], ['arpoador', 42, 86, 11], ['arpoador', 46, 90, 11], ['arpoador', 45, 85, 11],
+  ['corvane', 57, 86, 12],
   ['diabrete', 76, 75, 12], ['diabrete', 79, 77, 12], ['diabrete', 82, 74, 12], ['diabrete', 84, 77, 12], ['diabrete', 81, 79, 12], ['salamandra', 78, 73, 12], ['salamandra', 85, 75, 12], ['salamandra', 83, 79, 12],
   ['golem', 74, 90, 13], ['golem', 79, 91, 13], ['golem', 82, 89, 13], ['salamandra', 77, 88, 13], ['salamandra', 81, 92, 13],
-  ['vorgrath', 95, 92, 14]
+  ['vorgrath', 96, 94, 14]
 );
 const SUMMON_LVL = 5;   // nível dos caídos que Morvath ergue
 
@@ -292,7 +292,11 @@ const CHESTS = [
   { id: 'c7', tx: 50, ty: 47, tier: 3, minRar: 1 },     // bosque das bruxas
   { id: 'c8', tx: 6, ty: 57, tier: 3, minRar: 2 },      // recanto a oeste do pântano
   { id: 'c9', tx: 33, ty: 5, tier: 3, minRar: 2 },      // passo dos trolls
-  { id: 'c10', tx: 4, ty: 4, tier: 3, minRar: 3 }       // atrás do trono de Hrimgar: Lendário
+  { id: 'c10', tx: 4, ty: 4, tier: 3, minRar: 3 },      // atrás do trono de Hrimgar: Lendário
+  { id: 'c11', tx: 4, ty: 91, tier: 3, minRar: 2 },     // areia atrás do farol
+  { id: 'c12', tx: 57, ty: 82, tier: 3, minRar: 2 },    // convés do Almirante
+  { id: 'c13', tx: 100, ty: 73, tier: 3, minRar: 2 },   // recanto no nordeste do ermo
+  { id: 'c14', tx: 100, ty: 94, tier: 3, minRar: 3 }    // atrás da caldeira de Vorgrath: Lendário
 ];
 
 // Barris quebráveis (ladrilhos). Só entram os que caírem em chão livre.
@@ -303,7 +307,8 @@ const BARRELS = [
   [65, 47], [81, 47], [65, 54], [81, 54], [86, 45], [96, 45], [86, 56], [96, 56],
   [82, 59], [100, 59], [82, 66], [100, 66],
   [19, 51], [14, 51], [22, 56], [32, 52], [36, 49], [41, 52], [43, 48], [53, 49], [44, 62], [56, 62], [9, 56],
-  [9, 17], [15, 15], [18, 16], [28, 17], [16, 5], [20, 5], [28, 10], [34, 7], [11, 8], [3, 8]
+  [9, 17], [15, 15], [18, 16], [28, 17], [16, 5], [20, 5], [28, 10], [34, 7], [11, 8], [3, 8],
+  [21, 79], [25, 76], [18, 78], [10, 86], [6, 86], [41, 79], [46, 87], [66, 81], [70, 78], [90, 85], [94, 84], [79, 74]
 ];
 
 // Marcos de pedra: curam, salvam e viram ponto de retorno
@@ -316,7 +321,11 @@ const WAYSTONES = [
   { id: 'w5', tx: 19, ty: 49, name: 'Cais do Pântano' },
   { id: 'w6', tx: 40, ty: 55, name: 'Cabana da Erveira' },
   { id: 'w7', tx: 13, ty: 17, name: 'Acampamento da Serra' },
-  { id: 'w8', tx: 20, ty: 7, name: 'Torre do Vigia' }
+  { id: 'w8', tx: 20, ty: 7, name: 'Torre do Vigia' },
+  { id: 'w9', tx: 24, ty: 78, name: 'Porto Sal' },
+  { id: 'w10', tx: 11, ty: 82, name: 'Farol da Ponta' },
+  { id: 'w11', tx: 70, ty: 81, name: 'Forja do Ermo' },
+  { id: 'w12', tx: 90, ty: 83, name: 'Posto do Vigia' }
 ];
 
 /* ---------- personagens ----------
@@ -333,7 +342,11 @@ const NPCS = [
   { id: 'nilo', name: 'Nilo, o Barqueiro', tx: 15, ty: 49 },
   { id: 'dalva', name: 'Dalva, a Erveira', tx: 38, ty: 54 },
   { id: 'hilda', name: 'Capitã Hilda', tx: 11, ty: 15 },
-  { id: 'orin', name: 'Orin, o Vigia', tx: 18, ty: 7 }
+  { id: 'orin', name: 'Orin, o Vigia', tx: 18, ty: 7 },
+  { id: 'jussara', name: 'Jussara, a Mestra do Porto', tx: 20, ty: 76 },
+  { id: 'tobias', name: 'Tobias, o Faroleiro', tx: 7, ty: 84 },
+  { id: 'ulla', name: 'Ulla, a Forjadora', tx: 67, ty: 79 },
+  { id: 'dimas', name: 'Dimas, o Último Vigia', tx: 93, ty: 83 }
 ];
 
 /* ---------- itens ----------
@@ -442,7 +455,7 @@ const START_GEAR = {
    Com estes valores, quem só cumpre as missões chega um ou dois níveis abaixo delas e enfrenta o Barão
    (nível 7) no nível 5; quem limpa as regiões pelo caminho chega junto ou um nível abaixo, e no nível 6
    ao Barão. Para alcançar o nível do último chefe é preciso lutar além da trilha. */
-const XP_TABLE = [90, 170, 300, 470, 680, 950, 1300, 1750, 2300];
+const XP_TABLE = [90, 170, 300, 470, 680, 950, 1300, 1750, 2300, 2800, 3300, 3900, 4600, 5400, 6300];
 /* XP conforme a diferença de nível entre inimigo e herói: caçar o que já ficou fraco rende pouco,
    enfrentar o que está acima rende um pouco mais.
    below: fração do XP quando o inimigo está 0, 1, 2, 3, 4 ou mais níveis abaixo do herói.
@@ -616,16 +629,125 @@ const QUESTS = [
 
   { id: 'final', t: 'talk', npc: 'ysolde', name: 'As últimas brasas', text: 'Hrimgar caiu. Leve a notícia à Anciã Ysolde, na vila.',
     reward: { gold: 300, item: ['arma', 3, 3, 3] },
-    say: ['O pântano respira e a serra se calou. Agora sim, viajante: não sobrou brasa acesa em Aldervane.',
-      'Esta lâmina dormiu sob a praça desde antes da fortaleza. Ela esperava alguém que subisse a estrada inteira, degrau por degrau. É sua.'] },
-  { id: 'fim', t: 'end', text: 'Aldervane está em paz. Explore à vontade.' }
+    say: ['O pântano respira e a serra se calou. As brasas do Barão se apagaram, viajante.',
+      'Esta lâmina dormiu sob a praça desde antes da fortaleza. Ela esperava alguém que subisse a estrada inteira, degrau por degrau. É sua.',
+      'Não a guarde ainda. Desde que a serra se calou, o ar anda rachando por aí. Fale comigo de novo quando tiver respirado.'] },
+
+  // ----- terceiro capítulo: as fendas, a Costa dos Naufrágios e o Ermo de Cinzas -----
+  /* Tipos novos de passo:
+     rift: selar uma fenda de grau q.rank ou maior (uma se abre perto de q.at)
+     collect: recolher os objetos de q.spots (q.obj: crate ou vein); o primeiro e o terceiro disparam a emboscada q.ambush [tipo, quantos, nível]
+     defend: vencer as levas de q.waves ([tipo, quantos, nível]) sem abandonar o ponto q.at */
+  { id: 'fendas', t: 'talk', npc: 'ysolde', name: 'O céu rachado', lvl: 9, text: 'Fale com a Anciã Ysolde, na vila, sobre as fendas que se abrem pelo mundo.',
+    say: ['Você viu? Rasgos no ar, acesos por dentro. Os antigos chamavam de fendas. Cada uma dá numa masmorra que não é deste mundo.',
+      'Elas têm grau, do E ao S: quanto mais alto, mais fundo o perigo. Lá dentro há um guardião. Derrube-o e a fenda se sela.',
+      'Fenda esquecida rompe, e o que mora nela sai andando pelas nossas estradas. E desconfie das vermelhas: são instáveis, fecham-se atrás de quem entra.',
+      'Abriu-se uma a leste da vila, na estrada do bosque. Sele-a e volte para me contar o que viu.'] },
+  { t: 'rift', rank: 2, at: [26, 33], giver: 'ysolde', name: 'A primeira fenda', lvl: 8,
+    text: 'Entre numa fenda de grau C ou maior e derrube o guardião. Há uma a leste da vila.',
+    reward: { xp: 320, gold: 140 },
+    wait: 'A fenda está a leste da vila, na estrada do bosque. Entre, derrube o guardião e saia pela passagem que se abre no salão dele.' },
+  { t: 'talk', npc: 'ysolde', name: 'A primeira fenda', text: 'Conte à Anciã Ysolde o que havia dentro da fenda.',
+    reward: { gold: 100, potions: 2 },
+    say: ['Um guardião de gelo, a dois passos da praça... Então é verdade: alguém anda martelando o mundo até ele trincar.',
+      'As fendas ficam mais graúdas quanto mais ao sul. Desça pelo pântano, além do cais do Nilo: a estrada acaba na Costa dos Naufrágios.',
+      'Procure Jussara, em Porto Sal. Ela manda no que sobrou do porto e sabe o que o mar anda devolvendo.'] },
+  { id: 'jussara', t: 'talk', npc: 'jussara', name: 'Porto Sal', lvl: 10, text: 'Desça pelo sul do pântano até a costa e fale com Jussara, em Porto Sal.',
+    say: ['Veio da vila? Então a velha Ysolde ainda acredita na gente. Bem-vindo a Porto Sal, ou ao que o mar deixou dele.',
+      'Os caranguejos-ferro tomaram a enseada a leste. Casco grosso, investida reta: espere a corrida passar e bata de lado.',
+      'Quebre seis e eu volto a pôr os barcos na água.'] },
+  { t: 'kill', name: 'Cascos na enseada', lvl: 10, kinds: ['caranguejo'], n: 6, at: [39, 80], giver: 'jussara',
+    text: 'Derrote Caranguejos-ferro na enseada a leste de Porto Sal ({n}/6).',
+    wait: 'A enseada fica a leste, seguindo a areia. Seis caranguejos. Não fique na frente quando eles correrem.' },
+  { t: 'talk', npc: 'jussara', name: 'Cascos na enseada', text: 'Volte a Jussara, em Porto Sal.',
+    reward: { xp: 260, gold: 150, item: [null, 3, 1, 2] },
+    say: ['Ouvi os cascos estalando daqui. Tome, saiu do porão do último navio que chegou inteiro.',
+      'Agora o que importa: o farol está apagado e o Tobias não tem óleo. O Gaivota encalhou na praia dos destroços, ao sul da enseada, com a carga toda.',
+      'Traga quatro caixas de óleo. E olho na areia: os afogados dormem debaixo dela.'] },
+  { t: 'collect', obj: 'crate', name: 'A carga do Gaivota', lvl: 11, n: 4, at: [44, 88], giver: 'jussara',
+    spots: [[38, 87], [43, 89], [47, 86], [49, 90]], ambush: ['afogado', 2, 11],
+    take: 'Caixa de óleo recolhida', trap: 'Afogados saem da areia!',
+    text: 'Recolha as caixas de óleo na praia dos destroços, ao sul da enseada ({n}/4).',
+    wait: 'A praia dos destroços fica ao sul da enseada. Quatro caixas. Mexeu numa, olhe em volta antes de pegar a próxima.' },
+  { t: 'talk', npc: 'jussara', name: 'A carga do Gaivota', text: 'Leve o óleo a Jussara, em Porto Sal.',
+    reward: { xp: 280, gold: 160, potions: 2 },
+    say: ['Quatro caixas, e nenhuma vazando. Você daria um bom estivador.',
+      'Leve o óleo ao Tobias, no farol, na ponta oeste da costa. Sem luz, todo navio que passa vira destroço, e todo destroço vira tripulação para o Almirante.'] },
+  { id: 'tobias', t: 'talk', npc: 'tobias', name: 'O farol apagado', lvl: 11, text: 'Leve o óleo a Tobias, no farol da ponta oeste da costa.',
+    say: ['Óleo! Faz três luas que eu acendo isto com graxa de peixe e reza.',
+      'O problema é que a luz chama os afogados. Eles odeiam o farol: foi ele que não os salvou.',
+      'Fique ao pé da torre enquanto eu subo. Vêm em três levas. Segure todas e a costa volta a ter luz.'] },
+  { t: 'defend', name: 'A luz do farol', lvl: 11, n: 3, at: [9, 85], giver: 'tobias',
+    waves: [[['caranguejo', 4, 10]], [['afogado', 3, 11], ['arpoador', 2, 11]], [['afogado', 4, 11], ['arpoador', 2, 11], ['caranguejo', 2, 11]]],
+    start: 'Tobias sobe a torre. Eles vêm do mar!',
+    text: 'Segure o pé do farol enquanto Tobias acende a luz (levas vencidas: {n}/3).',
+    wait: 'Fique ao pé do farol. São três levas; se você se afastar, a leva recomeça.' },
+  { t: 'talk', npc: 'tobias', name: 'A luz do farol', text: 'Fale com Tobias, ao pé do farol.',
+    reward: { xp: 320, gold: 180, item: [null, 3, 2, 2] },
+    say: ['Acesa! Olhe só: dá para ver até os recifes.',
+      'E dá para ver o resto. A leste da praia dos destroços há um convés inteiro fincado na areia. É lá que Corvane, o Almirante Afogado, junta a tripulação.',
+      'Ele atira arpões em roda e manda a maré em linha reta: saia de lado, nunca para trás. Quando sangra, chama os afogados. Descanse no marco antes de ir.'] },
+  { t: 'boss', name: 'O Almirante Afogado', lvl: 12, unique: 'corv', at: [57, 86], giver: 'tobias',
+    text: 'Derrote Corvane no convés encalhado, a leste da praia dos destroços.',
+    reward: { xp: 450 },
+    wait: 'O convés do Almirante fica a leste da praia dos destroços. Da maré, saia de lado. Descanse no marco antes de ir.' },
+  { id: 'ulla', t: 'talk', npc: 'ulla', name: 'O Ermo de Cinzas', lvl: 12, text: 'Siga a estrada a leste do convés do Almirante e fale com Ulla, na forja do ermo.',
+    say: ['Pare aí. Quem atravessa a costa e chega aqui de pé merece ao menos um banco perto da forja.',
+      'Isto é o Ermo de Cinzas. A lava corre por baixo e sobe onde quer. Ela barra o caminho como um rio: dê a volta.',
+      'Os diabretes estouram quando morrem e as salamandras cospem fogo em leque. Limpe sete deles no campo de brasas, a leste, e eu mostro por que continuo aqui.'] },
+  { t: 'kill', name: 'O campo de brasas', lvl: 12, kinds: ['diabrete', 'salamandra'], n: 7, at: [80, 76], giver: 'ulla',
+    text: 'Derrote Diabretes e Salamandras no campo de brasas, a leste da forja ({n}/7).',
+    wait: 'O campo de brasas fica a leste da forja. Sete, entre diabretes e salamandras. Diabrete morto ainda estoura: dê um passo para trás.' },
+  { t: 'talk', npc: 'ulla', name: 'O campo de brasas', text: 'Volte a Ulla, na forja do ermo.',
+    reward: { xp: 300, gold: 170, item: [null, 3, 2, 2] },
+    say: ['Sete a menos. Tome, forjei enquanto você trabalhava.',
+      'Agora escute. As fendas não nascem sozinhas. No fundo da caldeira há uma coisa que martela: Vorgrath, a Forja Viva. Cada golpe dele trinca o mundo em algum lugar.',
+      'Para calar um martelo desses eu preciso de brasa-viva. Ela brota nos veios ao sul, onde os golens fazem ronda. Traga quatro pedras.'] },
+  { t: 'collect', obj: 'vein', name: 'Brasa-viva', lvl: 13, n: 4, at: [78, 90], giver: 'ulla',
+    spots: [[75, 88], [78, 92], [82, 91], [80, 88]], ambush: ['diabrete', 2, 12],
+    take: 'Brasa-viva arrancada', trap: 'Diabretes pulam do veio!',
+    text: 'Arranque brasa-viva dos veios ao sul do campo de brasas ({n}/4).',
+    wait: 'Os veios ficam ao sul do campo de brasas. Quatro pedras. Os golens são lentos: dá para arrancar a brasa e sair de perto.' },
+  { t: 'talk', npc: 'ulla', name: 'Brasa-viva', text: 'Leve a brasa-viva a Ulla, na forja do ermo.',
+    reward: { xp: 320, gold: 180, potions: 2 },
+    say: ['Quente ainda. Boa.',
+      'Antes do martelo, a bigorna: Vorgrath abriu uma fenda grande aqui perto para vigiar a forja dele. Grau A. É de lá que ele puxa calor.',
+      'Sele essa fenda e ele fica mais fraco e mais bravo. Leve poções: lá dentro a lava corta as salas.'] },
+  { t: 'rift', rank: 4, at: [77, 79], giver: 'ulla', name: 'A fenda da forja', lvl: 12,
+    text: 'Sele uma fenda de grau A ou maior. Há uma no campo de brasas, a leste da forja de Ulla.',
+    reward: { xp: 420, gold: 220, item: [null, 3, 2, 3] },
+    wait: 'A fenda de grau A está no campo de brasas. Os monstros lá dentro são de nível 12 e o guardião é maior ainda. Descanse no marco antes.' },
+  { id: 'dimas', t: 'talk', npc: 'dimas', name: 'O posto do vigia', lvl: 13, text: 'Siga para o leste do ermo e fale com Dimas, no posto do vigia.',
+    say: ['Você selou a fenda grande. Deu para ouvir daqui: o martelo errou o compasso.',
+      'Sou o último vigia deste posto. A caldeira fica logo ao sul, e o que sai dela passa por aqui primeiro.',
+      'Ele vai mandar tudo o que tem agora. Segure o posto comigo por três levas. Depois disso a caldeira fica sem guarda.'] },
+  { t: 'defend', name: 'O último posto', lvl: 13, n: 3, at: [89, 82], giver: 'dimas',
+    waves: [[['diabrete', 4, 12], ['salamandra', 1, 12]], [['salamandra', 3, 13], ['golem', 1, 13]], [['golem', 2, 13], ['diabrete', 3, 13], ['salamandra', 2, 13]]],
+    start: 'O chão treme. Eles sobem da caldeira!',
+    text: 'Segure o posto do vigia contra o que sobe da caldeira (levas vencidas: {n}/3).',
+    wait: 'Fique no posto. São três levas; se você se afastar, a leva recomeça.' },
+  { t: 'talk', npc: 'dimas', name: 'O último posto', text: 'Fale com Dimas, no posto do vigia.',
+    reward: { xp: 360, gold: 200, potions: 3 },
+    say: ['Três levas. Faz anos que este posto não segurava nem uma.',
+      'A caldeira está aberta, ao sul. Vorgrath bate e corre como os trolls, só que o chão cospe lava em volta de você depois de cada machadada.',
+      'Ele espalha brasas em roda e chama diabretes quando sangra. No fim fica furioso: guarde uma poção para essa hora. Vá.'] },
+  { t: 'boss', name: 'A Forja Viva', lvl: 14, unique: 'vorg', at: [96, 94], giver: 'dimas',
+    text: 'Derrote Vorgrath na caldeira, ao sul do posto do vigia.',
+    reward: { xp: 600 },
+    wait: 'A caldeira fica ao sul do posto. Depois de cada machadada dele, saia de onde está: a lava sobe ali.' },
+  { id: 'final3', t: 'talk', npc: 'ysolde', name: 'O martelo calado', text: 'Vorgrath caiu. Leve a notícia à Anciã Ysolde, na vila.',
+    reward: { gold: 500, item: ['armadura', 3, 3, 3] },
+    say: ['O chão parou de tremer na praça. Foi você, não foi?',
+      'Sem o martelo, as fendas grandes param de nascer. As pequenas ainda vão se abrir por um bom tempo: ferida funda demora a fechar.',
+      'Esta couraça era do primeiro selador de Aldervane. Ele dizia que o ofício não acaba, só troca de mãos. Agora é seu.'] },
+  { id: 'fim', t: 'end', text: 'O martelo se calou. As fendas ainda se abrem: sele as que encontrar.' }
 ];
 
 // O que cada um diz fora da sua vez: antes (early) e depois (after) da parte dele na trilha
 const NPC_LINES = {
   ysolde: {
     after: ['A estrada ensina um degrau por vez. Quem pula degrau, tropeça.'],
-    end: ['O céu voltou a ser só céu. Descanse, ou caminhe: a estrada agora é sua.']
+    end: ['O martelo se calou. As fendas que restam são serviço de selador, e o selador é você.']
   },
   tome: {
     after: [
@@ -668,6 +790,22 @@ const NPC_LINES = {
   orin: {
     early: ['Quem sobe sem a palavra da Capitã Hilda não passa desta torre. Desça e fale com ela.'],
     after: ['Trinta invernos de vigia, e este é o primeiro em que eu durmo a noite inteira.']
+  },
+  jussara: {
+    early: ['Porto Sal não recebe passeio. Se a Anciã Ysolde mandar você, eu converso.'],
+    after: ['Os barcos voltaram para a água. Peixe fresco amanhã, se o mar deixar.']
+  },
+  tobias: {
+    early: ['Sem óleo não há luz, e sem luz eu não tenho assunto. Fale com a Jussara, em Porto Sal.'],
+    after: ['Toda noite eu conto os navios que passam inteiros. Ontem foram três.']
+  },
+  ulla: {
+    early: ['A forja não atende quem ainda deve serviço na costa. Resolva o mar primeiro.'],
+    after: ['O ferro daqui tempera sozinho. Só tome cuidado com o lugar onde senta.']
+  },
+  dimas: {
+    early: ['Posto fechado para quem não falou com a Ulla. Ordens minhas, que sou o único aqui.'],
+    after: ['Pela primeira vez em anos, o turno da noite é só olhar as estrelas.']
   },
   bento: 'Aço bom não se faz com pressa. O que vai ser?'
 };

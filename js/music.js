@@ -189,6 +189,76 @@ const TRACKS = {
     order: [['A', 'mel', 'low'], ['A', 'low'], ['B'], ['A'], ['B']]
   },
 
+  // Costa dos Naufrágios: cantiga de porto em ré mixolídio, compasso de seis, flauta sobre alaúde
+  costa: {
+    name: 'Maré de Porto Sal', spm: 204, rev: 0.3,
+    voices: {
+      mel: { ins: 'flute', vol: 0.07 }, lute: { ins: 'lute', vol: 0.125 },
+      drum: { ins: 'drum', vol: 0.11 }, war: { ins: 'drum', vol: 0.12, comb: true }
+    },
+    fig: {
+      lute: { D: 'd2 a2 d3 f#3 d3 a2', G: 'g2 d3 g3 b3 g3 d3', C: 'c3 g3 c4 e4 c4 g3', Am: 'a2 e3 a3 c4 a3 e3' },
+      drum: { p: 'D . . T . .' }, war: { w: 'B s s T s B' }
+    },
+    parts: {
+      A: {
+        mel: 'd5:2 e5 f#5:2 a5 | g5:2 f#5 e5:3 | f#5:2 e5 d5:2 b4 | c5:3 e5:3 | d5:2 e5 f#5:2 a5 | b5:2 a5 g5:2 e5 | e5:2 d5 c5:2 e5 | d5:6',
+        lute: 'D G D C D G C D', drum: 'p p p p p p p p', war: 'w w w w w w w w'
+      },
+      B: {
+        mel: 'a5:3 f#5:3 | g5:2 a5 b5:3 | a5:2 g5 f#5:2 e5 | d5:3 e5:3 | c5:2 d5 e5:2 g5 | f#5:3 d5:3 | e5:2 f#5 e5:2 c5 | d5:6',
+        lute: 'D G D Am C D C D', drum: 'p p p p p p p p', war: 'w w w w w w w w'
+      }
+    },
+    order: [['A', 'mel'], ['A'], ['B'], ['A'], ['B']]
+  },
+
+  // Ermo de Cinzas: charamela lenta em mi frígio, harpa grave e um tambor que lembra bigorna
+  ermo: {
+    name: 'Cinza e Bigorna', spm: 124, rev: 0.4,
+    voices: {
+      mel: { ins: 'shawm', vol: 0.034 }, low: { ins: 'harp', vol: 0.12 },
+      drum: { ins: 'drum', vol: 0.11 }, war: { ins: 'drum', vol: 0.12, comb: true }
+    },
+    drone: { notes: ['e2', 'b2'], vol: 0.022, lp: 300 },
+    fig: { drum: { p: 'B . k . T . k k' }, war: { w: 'B s T s B B T s' } },
+    parts: {
+      A: {
+        mel: 'e4:4 f4:2 e4:2 | g4:6 f4:2 | e4:4 d4:2 e4:2 | f4:8 | a4:4 g4:2 f4:2 | g4:4 e4:4 | f4:2 g4:2 f4:2 d4:2 | e4:8',
+        low: 'e2:8 f2:8 e2:8 f2:8 a2:8 e2:8 d2:8 e2:8', drum: 'p p p p p p p p', war: 'w w w w w w w w'
+      },
+      B: {
+        mel: 'b4:4 c5:2 b4:2 | a4:6 g4:2 | f4:4 g4:2 a4:2 | b4:8 | c5:4 b4:2 a4:2 | g4:4 f4:4 | e4:2 f4:2 g4:2 f4:2 | e4:8',
+        low: 'e2:8 a2:8 d2:8 e2:8 c2:8 g2:8 f2:8 e2:8', drum: 'p p p p p p p p', war: 'w w w w w w w w'
+      }
+    },
+    order: [['A', 'mel'], ['A'], ['B'], ['A'], ['B']]
+  },
+
+  // Dentro das fendas: coro distante sobre um trítono, sino espaçado e quase nenhum tambor
+  fenda: {
+    name: 'Além do Rasgo', spm: 104, rev: 0.6,
+    voices: {
+      chant: { ins: 'pad', vol: 0.04, par: -5 }, bell: { ins: 'bell', vol: 0.045 }, low: { ins: 'harp', vol: 0.11 },
+      drum: { ins: 'drum', vol: 0.1 }, war: { ins: 'drum', vol: 0.11, comb: true }
+    },
+    drone: { notes: ['a1', 'e2'], vol: 0.024, lp: 280 },
+    fig: { drum: { p: 'B:4 -:4 -:4 B:2 B:2' }, war: { w: 'B . T . B T T .' } },
+    parts: {
+      A: {
+        chant: 'a3:8 | bb3:4 a3:4 | c4:6 bb3:2 | a3:8 | eb4:8 | d4:4 c4:4 | bb3:4 c4:2 bb3:2 | a3:8',
+        bell: 'a5:8 -:8 eb5:8 -:8 a5:8 -:8 -:8 e5:8', low: 'a1:8 -:8 a1:8 -:8 eb2:8 d2:8 bb1:8 a1:8',
+        drum: 'p p p p', war: 'w w w w w w w w'
+      },
+      B: {
+        chant: 'c4:8 | d4:4 eb4:4 | f4:6 eb4:2 | d4:8 | c4:4 bb3:4 | a3:4 bb3:2 c4:2 | bb3:6 a3:2 | a3:8',
+        bell: '-:8 c5:8 -:8 f5:8 -:8 eb5:8 -:8 a4:8', low: 'a1:8 -:8 f2:8 d2:8 a1:8 -:8 bb1:8 a1:8',
+        drum: 'p p p p', war: 'w w w w w w w w'
+      }
+    },
+    order: [['A', 'chant'], ['A'], ['B']]
+  },
+
   // Combate contra chefe: charamela aflita sobre ostinato grave e tambores
   chefe: {
     name: 'Fúria do Carcereiro', spm: 296, rev: 0.14,
@@ -507,7 +577,7 @@ const Music = {
     if (typeof G === 'undefined' || G.state === 'title') return 'titulo';
     if (typeof UI !== 'undefined' && UI.panel && UI.panel.kind === 'victory') return 'titulo';
     const b = G.bossRef;
-    if (b && !b.dead) return b.type === 'morvath' ? 'chefe2' : b.type === 'hrim' ? 'chefe3' : 'chefe';
+    if (b && !b.dead) return b.type === 'morvath' || b.type === 'corvane' ? 'chefe2' : b.type === 'hrim' || b.type === 'vorgrath' ? 'chefe3' : 'chefe';
     return TRACKS[G.zone] ? G.zone : 'bosque';
   },
   tick() {

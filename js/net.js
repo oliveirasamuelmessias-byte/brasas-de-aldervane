@@ -432,7 +432,7 @@ const Net = {
       pk.push(p.id, p.kind === 'gold' ? 0 : p.kind === 'potion' ? 1 : 2, Math.round(p.x), Math.round(p.y), p.kind === 'item' ? Math.max(0, ITEM_MODELS.indexOf(p.item.model)) : 0, p.kind === 'item' ? p.item.rar : 0);
     }
     const f = G.flags, fb = (f.key ? 1 : 0) | (f.door ? 2 : 0) | (f.ogro ? 4 : 0) | (f.boss ? 8 : 0) | (f.lodo ? 16 : 0) | (f.rei ? 32 : 0) | (f.corv ? 64 : 0) | (f.vorg ? 128 : 0);
-    return ['s', ++this.seq, this.self(), es, G.quest.step, G.quest.n, fb, G.bossRef && !G.bossRef.dead ? G.bossRef.id : 0, pk, riftsPack()];
+    return ['s', ++this.seq, this.self(), es, G.quest.step, G.quest.n, fb, G.bossRef && !G.bossRef.dead ? G.bossRef.id : 0, pk, riftsPack(), G.quest.got || 0];
   },
   replica(id, type, lvl, x, y) {
     const e = spawnEnemy(type, x, y, { lvl });
@@ -472,8 +472,10 @@ const Net = {
     for (const [id, e] of this.reps) if (!seen.has(id) && !e.dead && (e.miss = (e.miss || 0) + 1) > 6) this.reps.delete(id);
     G.enemies = Array.from(this.reps.values());
     const step = nint(m[4], 0, QUESTS.length - 1, G.quest.step);
-    if (step !== G.quest.step) { G.quest.step = step; G.quest.n = nint(m[5], 0, 99, 0); placeNpcs(true); stepNotice(); }
+    const got = nint(m[10], 0, 255, 0), moved = step !== G.quest.step;
+    if (moved) { G.quest.step = step; G.quest.n = nint(m[5], 0, 99, 0); placeNpcs(true); stepNotice(); }
     else G.quest.n = nint(m[5], 0, 99, 0);
+    if (moved || got !== G.quest.got) { G.quest.got = got; syncQuestInter(); }   // objetos de missão que ainda estão no chão
     const fb = nint(m[6], 0, 255, 0);
     G.flags.key = !!(fb & 1); G.flags.ogro = !!(fb & 4); G.flags.boss = !!(fb & 8); G.flags.lodo = !!(fb & 16); G.flags.rei = !!(fb & 32); G.flags.corv = !!(fb & 64); G.flags.vorg = !!(fb & 128);
     riftsApply(m[9]);
@@ -561,6 +563,7 @@ const Net = {
           return;
         }
         case 'adv': advanceTalk(nint(a[1], 0, QUESTS.length, -1)); return;
+        case 'col': takeObj(nint(a[1], 0, QUESTS.length - 1, -1), nint(a[2], 0, 7, -1), false); return;   // o convidado recolheu um objeto de missão
         case 'rin': { const r = G.rifts.find(f => f.id === nint(a[1], 1, 1e9, 0)); if (r && !r.sealed) startRun(r); return; }   // o convidado entrou numa fenda
         case 'fx': {   // Raízes ou Maldição lançadas pelo parceiro
           const kind = a[1] === 0 ? 'root' : 'curse', dur = nnum(a[2], 0, 8, 0);

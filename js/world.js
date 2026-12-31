@@ -390,7 +390,7 @@ function zoneAt(px, py) {
   const g = groundAt(tx, ty);
   if (g === G_CRYPT) return 'cripta';
   if (g === G_STONE) return 'ruinas';
-  if (g === G_MUD || g === G_SNOW || g === G_BRIDGE || g === G_SAND || g === G_ASH) { const bi = biomeAt(tx, ty); if (bi) return bi; }
+  if (g === G_MUD || g === G_SNOW || g === G_BRIDGE || g === G_SAND || g === G_ASH || ty >= OLD_H) { const bi = biomeAt(tx, ty); if (bi) return bi; }   // ao sul tudo é costa ou ermo
   if (tx < 26) return 'vila';
   return 'bosque';
 }

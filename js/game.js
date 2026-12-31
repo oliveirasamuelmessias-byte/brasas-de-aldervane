@@ -113,7 +113,7 @@ function buildWorld() {
   for (const w of WAYSTONES) G.inter.push({ kind: 'way', id: w.id, name: w.name, tx: w.tx, ty: w.ty, lit: !!G.ways[w.id], ...c(w) });
   G.inter.push({ kind: 'door', id: 'door', x: 73.5 * TILE, y: 41.5 * TILE, open: G.flags.door });
   G.barrels = World.barrels.map((b, i) => ({ i, tx: b.tx, ty: b.ty, broken: false, ...c(b) }));
-  syncRiftInter();
+  syncRiftInter(); syncQuestInter();
 }
 function spawnEnemy(type, x, y, opts) {
   const d = ENEMIES[type], st = enemyStats(type, opts && opts.lvl), hp = Math.round(st.hp * coopHp(d));
@@ -655,12 +655,13 @@ function killEnemy(e, by, ally) {
     G.slow = 1.8; G.victoryT = 3; G.finale = 1; G.shake = 16;
     if (G.quest.step < stepIndex('volta')) setStep(stepIndex('volta')); else saveGame();
   }
-  if (d.unique === 'lodo' || d.unique === 'rei') {   // chefes do segundo capítulo
+  if (d.unique === 'lodo' || d.unique === 'rei' || d.unique === 'corv' || d.unique === 'vorg') {   // chefes do segundo e do terceiro capítulo
     G.flags[d.unique] = true; G.bossRef = null;
-    for (const s of G.enemies) if (s.summoned && !s.dead) { s.dead = true; puff(s.x, s.y, 8, d.unique === 'lodo' ? '#93d349' : '#bfe9f5'); }
+    for (const s of G.enemies) if (s.summoned && !s.dead) { s.dead = true; puff(s.x, s.y, 8, { lodo: '#93d349', rei: '#bfe9f5', corv: '#6fa8a0', vorg: '#ff9a3c' }[d.unique]); }
     G.hazards = []; G.shots = G.shots.filter(s => !s.enemy);
     G.slow = 1.6; G.shake = 14;
-    sayAll(d.unique === 'lodo' ? 'A Mãe do Lodo se desfaz. O pântano volta a respirar.' : 'Hrimgar tombou. A serra está em silêncio.', 'gold');
+    sayAll({ lodo: 'A Mãe do Lodo se desfaz. O pântano volta a respirar.', rei: 'Hrimgar tombou. A serra está em silêncio.',
+      corv: 'Corvane afunda de vez. A costa volta a ter dono.', vorg: 'Vorgrath racha e esfria. O martelo se calou.' }[d.unique], 'gold');
     const inOrder = q.t === 'boss' && q.unique === d.unique;   // fora de ordem o chefe cai, mas a trilha segue de onde estava
     if (d.finale && inOrder) { G.victoryT = 3; G.finale = d.finale; }
     if (inOrder) { questReward(); setStep(G.quest.step + 1); } else saveGame();
@@ -1200,6 +1201,7 @@ function promptLabel(it) {
   if (it.kind === 'way') return it.lit ? 'Descansar no marco de pedra' : 'Despertar o marco de pedra';
   if (it.kind === 'rift') return 'Entrar na ' + riftName(it.rift, true) + ' (nível ' + riftRank(it.rift).lvl + ')';
   if (it.kind === 'riftout') return 'Sair da fenda';
+  if (it.kind === 'qobj') return QOBJ[it.obj].verb;
   return 'Abrir a porta da cripta';
 }
 function interact() {
@@ -1209,6 +1211,7 @@ function interact() {
   else if (it.kind === 'way') useWaystone(it);
   else if (it.kind === 'rift') enterRift(it.rift);
   else if (it.kind === 'riftout') leaveRift();
+  else if (it.kind === 'qobj') collectObj(it);
   else tryDoor(it);
 }
 /* ---------- trilha de missões ---------- */
@@ -1223,7 +1226,7 @@ function questTarget() {
   if (q.t === 'talk') { const n = NPCS.find(n => n.id === q.npc); return [n.tx, n.ty]; }
   if (q.t === 'rift') {   // aponta para a fenda aberta mais próxima que serve à missão
     let best = null, bd = 1e9;
-    for (const r of G.rifts) { if (r.sealed || r.rank < (q.rank || 0)) continue; const s = RIFT_SPOTS[r.spot], d = Math.hypot(s[0] - P.x / TILE, s[1] - P.y / TILE); if (d < bd) { bd = d; best = s; } }
+    for (const r of G.rifts) { if (r.sealed || r.rank < (q.rank || 0)) continue; const s = RIFT_SPOTS[r.spot], d = r.q ? -1 : Math.hypot(s[0] - P.x / TILE, s[1] - P.y / TILE); if (d < bd) { bd = d; best = s; } }
     return best || q.at || null;
   }
   return q.at || null;
@@ -1234,6 +1237,7 @@ function setStep(i, quiet) {
   i = clamp(i, 0, QUESTS.length - 1);
   while (i < QUESTS.length - 1 && stepDone(QUESTS[i])) i++;
   G.quest.step = i; G.quest.n = 0; G.qk = [0, 0];
+  questSetup();
   placeNpcs(!quiet);
   if (quiet) return;
   stepNotice();
@@ -1409,7 +1413,7 @@ function resetState() {
   G.flags = { key: false, door: false, ogro: false, boss: false, lodo: false, rei: false, corv: false, vorg: false };
   resetRifts();
   G.finale = 0;
-  G.quest = { step: 0, n: 0 }; G.chests = {}; G.ways = {};
+  G.quest = { step: 0, n: 0, got: 0 }; G.wave = null; G.chests = {}; G.ways = {};
   G.respawn = { x: 14.5 * TILE, y: 33.5 * TILE };
   G.stats = { kills: 0, deaths: 0, time: 0 };
   G.tomeIdx = 0; G.hitstop = 0; G.shake = 0; G.slow = 0; G.deathT = 0; G.victoryT = 0; G.near = null;
@@ -1418,16 +1422,16 @@ function resetState() {
 // Jogo salvo na versão de 6 etapas entra na trilha nova pelo trecho equivalente
 function migrateQuest(s) {
   const q = s.quest || {}, f = s.flags || {};
-  if (q.step != null) return { step: clamp(q.step | 0, 0, QUESTS.length - 1), n: q.n | 0 };
+  if (q.step != null) return { step: clamp(q.step | 0, 0, QUESTS.length - 1), n: q.n | 0, got: q.got | 0 };
   const id = f.boss ? 'volta' : f.door ? 'aldric' : (f.key || f.ogro) ? 'porta' : q.stage >= 3 ? 'celia' : q.stage >= 1 ? 'tome' : 'inicio';
-  return { step: stepIndex(id), n: 0 };
+  return { step: stepIndex(id), n: 0, got: 0 };
 }
 // exact = true mantém a posição salva (recarga da página); senão o herói acorda no último marco
 function applySave(s, exact) {
   resetState();
   Object.assign(G.flags, s.flags);
   const q0 = migrateQuest(s);
-  setStep(q0.step, true); if (G.quest.step === q0.step) G.quest.n = q0.n;
+  setStep(q0.step, true); if (G.quest.step === q0.step) { G.quest.n = q0.n; G.quest.got = q0.got; }
   G.chests = s.chests || {}; G.ways = s.ways || {}; G.respawn = s.respawn || G.respawn;
   Object.assign(G.stats, s.stats); G.tomeIdx = s.tomeIdx || 0;
   buildWorld();
@@ -1464,7 +1468,7 @@ function update(dt) {
   G.ps = pStats();
   updatePlayer(dt);
   if (P.dead && G.riseT > 0) G.riseT -= dt;
-  if (Net.guest) Net.guestWorld(dt); else { updateWorld(dt); updateRifts(dt); }   // no aparelho do convidado os inimigos vêm prontos do anfitrião
+  if (Net.guest) Net.guestWorld(dt); else { updateWorld(dt); updateRifts(dt); updateDefend(dt); }   // no aparelho do convidado os inimigos vêm prontos do anfitrião
   updateAllies(dt);
   updateShots(dt); updateHazards(dt);
   updatePickups(dt);
