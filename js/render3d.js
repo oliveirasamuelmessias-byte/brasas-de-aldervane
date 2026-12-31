@@ -251,10 +251,64 @@ const FIGS = {
       for (const sx of [-1, 1]) b.add(cone(0.1, 0.42, 5), '#e6f6ff', { p: [sx * 0.8, 1.72, 0.04], glow: true });   // ombreiras de gelo
     }
   },
-  morvath: { h: 2.55, c: 1.1, blob: 0.75, hover: 0.1, make: b => b.model('Mago', { s: HS * 1.7, recolor: { '773cc4': '#7a1f3d', 'ffb943': '#ffb943', '532939': '#2a1626', 'a45030': '#35405b', '45ffdc': '#ff8a3c', 'bd2042': '#141128', '35405b': '#241c33' } }) }
+  morvath: { h: 2.55, c: 1.1, blob: 0.75, hover: 0.1, make: b => b.model('Mago', { s: HS * 1.7, recolor: { '773cc4': '#7a1f3d', 'ffb943': '#ffb943', '532939': '#2a1626', 'a45030': '#35405b', '45ffdc': '#ff8a3c', 'bd2042': '#141128', '35405b': '#241c33' } }) },
+  // terceiro capítulo: costa
+  caranguejo: {
+    h: 0.62, c: 0.3, blob: 0.62, make: b => {
+      b.add(ico(0.42, 1), '#c9502c', { s: [1.25, 0.5, 0.95], p: [0, 0.3, 0] });                         // casco
+      b.add(box(0.52, 0.1, 0.42), '#8f9bb3', { p: [0, 0.48, -0.02] });                                  // placa de ferro
+      for (const sx of [-1, 1]) {
+        b.add(box(0.16, 0.14, 0.3), '#e0683c', { p: [sx * 0.56, 0.3, 0.3] }).add(box(0.22, 0.22, 0.24), '#e0683c', { p: [sx * 0.56, 0.32, 0.54] });   // pinças
+        for (const sz of [-0.3, -0.1, 0.1]) b.add(box(0.28, 0.06, 0.07), '#a03a20', { p: [sx * 0.6, 0.14, sz], r: [0, 0, sx * 0.5] });                  // patas
+        b.add(box(0.06, 0.16, 0.06), '#141128', { p: [sx * 0.12, 0.54, 0.34] }).add(box(0.08, 0.08, 0.06), '#ffe08a', { p: [sx * 0.12, 0.64, 0.36], glow: true });
+      }
+    }
+  },
+  afogado: { h: 1.33, c: 0.6, blob: 0.42, make: b => b.model('Cavaleiro', { s: HS, recolor: { '14768f': '#1f5a5a', 'bbdeef': '#6fa8a0', 'ffb943': '#8fd0b0', 'bd2042': '#2a4a52', '45ffdc': '#b8ffe0', 'a45030': '#3a4a44', '532939': '#1f2a2c' } }) },
+  arpoador: { h: 1.2, c: 0.6, blob: 0.4, make: b => b.model('Arqueiro', { s: HS, glow: glowArq, recolor: { '158562': '#1f5a5a', 'ffb943': '#b8ffe0', 'a45030': '#3a4a44', 'cf753b': '#2a4a52', 'bd2042': '#6fa8a0', '532939': '#1f2a2c' } }) },
+  corvane: { h: 2.35, c: 1.05, blob: 0.75, make: b => b.model('Cavaleiro', { s: HS * 1.75, recolor: { '14768f': '#143a44', 'bbdeef': '#4f8f88', 'ffb943': '#ffcf70', 'bd2042': '#0f2a30', '45ffdc': '#7fffd8', 'a45030': '#2a3a3a', '532939': '#141f22' } }) },
+  // terceiro capítulo: ermo
+  diabrete: {
+    h: 1.2, c: 0.5, blob: 0.36, s: 0.82, make: b => {
+      chibi(b, { torso: '#8a2a1c', arm: '#d8502c', head: '#d8502c', eye: '#ffe08a', leg: '#3a1f1c', belt: '#ffb943' });
+      for (const sx of [-1, 1]) b.add(cone(0.07, 0.28, 4), '#ffb943', { p: [sx * 0.2, 1.15, 0], r: [0, 0, -sx * 0.4], glow: true });   // chifres em brasa
+      b.add(cone(0.05, 0.34, 4), '#d8502c', { p: [0, 0.3, -0.28], r: [-1.1, 0, 0] });                                               // rabo
+    }
+  },
+  salamandra: { h: 0.85, c: 0.4, blob: 0.46, make: b => { wolfFig(b, '#d8502c', '#ffb943', '#5a1f18', '#ff9a3c', '#ffe08a'); for (const z of [-0.2, 0.06, 0.3]) b.add(cone(0.06, 0.2, 4), '#ffe08a', { p: [0, 0.7, z], glow: true }); } },
+  golem: {
+    h: 2.15, c: 1, blob: 0.9, s: 0.92, make: b => {
+      ogreFig(b, { skin: '#4a4044', cloth: '#2c2628', belt: '#33262a', eye: '#ffb943' });
+      for (const [x, y, z, w, hh] of [[0.2, 1.1, 0.6, 0.08, 0.4], [-0.25, 0.9, 0.58, 0.07, 0.3], [0, 1.4, 0.56, 0.3, 0.06]]) b.add(box(w, hh, 0.05), '#ff7a2c', { p: [x, y, z], glow: true });   // rachaduras acesas
+    }
+  },
+  vorgrath: {
+    h: 2.45, c: 1, blob: 0.9, s: 1.26, make: b => {
+      ogreFig(b, { skin: '#3a2f33', cloth: '#1f191b', belt: '#5a3020', eye: '#ffe08a' });
+      b.add(ico(0.26, 0), '#ff7a2c', { p: [0, 1.05, 0.56], glow: true });                                                          // o coração da forja
+      for (const [x, y, z, w, hh] of [[0.3, 1.25, 0.56, 0.07, 0.34], [-0.32, 0.9, 0.56, 0.07, 0.3], [0, 0.72, 0.5, 0.5, 0.06]]) b.add(box(w, hh, 0.05), '#ffb943', { p: [x, y, z], glow: true });
+      for (const sx of [-1, 1]) b.add(cone(0.11, 0.5, 5), '#ff9a3c', { p: [sx * 0.24, 2.14, 0.1], r: [0, 0, -sx * 0.35], glow: true }); // chifres
+    }
+  },
+  // guardiões das fendas
+  g_ossos: { h: 2.2, c: 0.95, blob: 0.7, hover: 0.1, make: b => b.model('Mago', { s: HS * 1.45, recolor: { '773cc4': '#d8d2c0', 'ffb943': '#8fd3ff', '532939': '#4a4658', 'a45030': '#6f6a80', '45ffdc': '#8fd3ff', 'bd2042': '#2a2638', '35405b': '#3a3650' } }) },
+  g_gelo: {
+    h: 2.3, c: 1, blob: 0.9, s: 1.06, make: b => {
+      ogreFig(b, { skin: '#bfe3f5', cloth: '#4d6c8f', belt: '#2a3a66', eye: '#ffffff' });
+      for (let i = 0; i < 5; i++) { const a = -0.8 + i * 0.4; b.add(cone(0.08, 0.4 + (i === 2 ? 0.16 : 0), 4), '#e6f6ff', { p: [Math.sin(a) * 0.3, 2.1, 0.12], r: [0, 0, -a * 0.5], glow: true }); }   // coroa de gelo
+    }
+  },
+  g_forja: {
+    h: 0.66, c: 0.28, blob: 0.44, s: 2.7, make: b => {
+      slimeFig(b, '#4a2a22', '#ff9a3c', '#ffe08a');
+      for (const [x, y, z, r] of [[-0.2, 0.56, -0.1, 0.1], [0.14, 0.6, -0.04, 0.08], [0.02, 0.62, 0.12, 0.06], [-0.3, 0.3, 0.18, 0.07], [0.31, 0.36, 0.06, 0.08]]) b.add(ico(r, 0), '#ff7a2c', { p: [x, y, z], glow: true });   // brasas
+    }
+  }
 };
 const ENEMY_FIG = { gosma: 'gosma', lobo: 'lobo', goblin: 'goblin', arqueiro: 'sombrio', esqueleto: 'caido', aparicao: 'aparicao', ogro: 'ogro', morvath: 'morvath',
-  lodo: 'lodo', bruxa: 'bruxa', maelodo: 'maelodo', lobon: 'lobon', xama: 'xama', troll: 'troll', hrim: 'hrim' };
+  lodo: 'lodo', bruxa: 'bruxa', maelodo: 'maelodo', lobon: 'lobon', xama: 'xama', troll: 'troll', hrim: 'hrim',
+  caranguejo: 'caranguejo', afogado: 'afogado', arpoador: 'arpoador', corvane: 'corvane', diabrete: 'diabrete', salamandra: 'salamandra', golem: 'golem', vorgrath: 'vorgrath',
+  g_ossos: 'g_ossos', g_gelo: 'g_gelo', g_forja: 'g_forja' };
 const figH = f => (f.def.h + (f.def.hover || 0)) * (f.def.s || 1);   // altura do boneco, para etiquetas e barras
 const geoCache = {};
 function figGeo(key) { if (!geoCache[key]) { const b = new Builder(); FIGS[key].make(b); geoCache[key] = b.build(); } return geoCache[key]; }
@@ -294,15 +348,26 @@ function dropFig(f) { scene.remove(f.root); f.mat.dispose(); }
 const angTo = (a, b, k) => a + angDiff(a, b) * k;
 
 /* ---------- mundo estático ---------- */
+const DUN_G = g => g === G_CRYPT || g === G_ICE || g === G_ASH;   // chão de cripta e de masmorra: a parede é rocha escavada
+const WALL_C = { [G_CRYPT]: ['#5d6492', '#3a3f62'], [G_ICE]: ['#8fb4d2', '#5b7f9f'], [G_ASH]: ['#6a4a44', '#3d2c2c'] };   // parede baixa e rocha alta
 function wallH(tx, ty) {
   if (!solidTile(tx, ty - 1)) return 0.6;      // parede com chão ao norte fica baixa para não esconder o herói
-  return groundAt(tx, ty) === G_CRYPT ? 1.5 : 1.15 + hash2(tx * 5, ty * 9) * 0.45;
+  return DUN_G(groundAt(tx, ty)) ? 1.5 : 1.15 + hash2(tx * 5, ty * 9) * 0.45;
+}
+// Rocha maciça por todos os lados: em vez de um cubo por ladrilho, só o teto (desenhado junto com o chão)
+function roofed(tx, ty) {
+  if (!inMap(tx, ty) || World.block[tIdx(tx, ty)] !== B_WALL || !DUN_G(World.ground[tIdx(tx, ty)])) return false;
+  for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+    const x = tx + ox, y = ty + oy;
+    if (inMap(x, y) ? World.block[tIdx(x, y)] !== B_WALL : x < OLD_W) return false;
+  }
+  return true;
 }
 function setInst(mesh, i, x, y, z, ry, sx, sy, sz) {
   _e.set(0, ry, 0); _q.setFromEuler(_e); _p.set(x, y, z); _s.set(sx, sy, sz);
   mesh.setMatrixAt(i, _m.compose(_p, _q, _s));
 }
-const FRAME = { pantano: '#2a4f3d', serra: '#c2d2e2' };   // chão da mata nos biomas do segundo capítulo
+const FRAME = { pantano: '#2a4f3d', serra: '#c2d2e2', costa: '#a9b06a', ermo: '#3a3437' };   // chão da mata em cada bioma
 function buildGround(parent) {
   const W = MAP_W, H = MAP_H, tc = new Array(W * H), nat = new Uint8Array(W * H);
   for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
@@ -312,7 +377,11 @@ function buildGround(parent) {
     if (g === G_GRASS) { c = v ? '#5cb86a' : '#50a962'; nat[i] = 1; }
     else if (g === G_MUD) { c = v ? '#6a7350' : '#5f6a4b'; nat[i] = 1; }
     else if (g === G_SNOW) { c = v ? '#eef4fa' : '#e2ebf4'; nat[i] = 1; }
-    else if (g === G_FOREST) { c = bi === 'pantano' ? (v ? '#2a4f3d' : '#264838') : bi === 'serra' ? (v ? '#c2d2e2' : '#b6c8da') : (v ? '#2c7455' : '#276a4e'); nat[i] = 1; }
+    else if (g === G_SAND) { c = v ? '#ecd9a0' : '#e3cf94'; nat[i] = 1; }
+    else if (g === G_ASH) { c = v ? '#4c4549' : '#443e42'; nat[i] = 1; }
+    else if (g === G_LAVA) { c = '#5a3020'; nat[i] = 1; }
+    else if (g === G_ICE) c = ((tx + ty) & 1) ? '#a9c6dd' : '#9bbbd5';
+    else if (g === G_FOREST) { c = bi === 'pantano' ? (v ? '#2a4f3d' : '#264838') : bi === 'serra' ? (v ? '#c2d2e2' : '#b6c8da') : bi === 'costa' ? (v ? '#a9b06a' : '#9da561') : bi === 'ermo' ? (v ? '#3a3437' : '#342f32') : (v ? '#2c7455' : '#276a4e'); nat[i] = 1; }
     else if (g === G_DIRT) { c = v ? '#d8a469' : '#cb975d'; nat[i] = 1; }
     else if (g === G_WATER) { c = '#bda06c'; nat[i] = 1; }
     else if (g === G_BRIDGE) c = (ty & 1) ? '#b3643a' : '#a45030';
@@ -335,14 +404,22 @@ function buildGround(parent) {
   const quad = (x0, z0, x1, z1, y) => pos.push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0);
   for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
     const i = tIdx(tx, ty), g = World.ground[i];
-    if (g === G_WATER) continue;
+    if (g === G_WATER || g === G_LAVA) continue;
+    if (roofed(tx, ty)) {   // teto da rocha maciça, na cor do topo das paredes
+      const rc = _c.set(WALL_C[g][1]).multiplyScalar(0.92 + hash2(tx * 3, ty * 5) * 0.16);
+      quad(tx, ty, tx + 1, ty + 1, 1.5); for (let v = 0; v < 6; v++) cl.push(rc.r, rc.g, rc.b);
+      continue;
+    }
     quad(tx, ty, tx + 1, ty + 1, g === G_BRIDGE ? 0.06 : 0);
     if (nat[i]) for (const [ox, oy] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) { const k = ((ty + oy) * CW + tx + ox) * 3; cl.push(cc[k], cc[k + 1], cc[k + 2]); }
     else for (let v = 0; v < 6; v++) cl.push(tc[i].r, tc[i].g, tc[i].b);
   }
-  const M = 60;   // moldura de mata em volta do mapa, na cor do bioma vizinho (neve ao noroeste, pântano ao sudoeste)
-  for (const [x0, z0, x1, z1, k] of [[-M, -M, 36, 0, 'serra'], [36, -M, W + M, 0], [-M, H, 59, H + M, 'pantano'], [59, H, W + M, H + M], [-M, 0, 0, 20, 'serra'], [-M, 20, 0, 44], [-M, 44, 0, H, 'pantano'], [W, 0, W + M, H]]) {
+  const M = 60;   // moldura em volta do mapa, na cor do bioma vizinho: mata, neve, pântano, costa e ermo; ao sul da costa é mar e a leste é rocha
+  for (const [x0, z0, x1, z1, k] of [[-M, -M, 36, 0, 'serra'], [36, -M, OLD_W, 0], [-M, 0, 0, 20, 'serra'], [-M, 20, 0, 44], [-M, 44, 0, OLD_H, 'pantano'], [-M, OLD_H, 0, 90, 'costa'], [61, H, OLD_W, H + M, 'ermo']]) {
     const fc = col(FRAME[k] || '#2c7455'); quad(x0, z0, x1, z1, 0); for (let v = 0; v < 6; v++) cl.push(fc.r, fc.g, fc.b);
+  }
+  for (const [x0, z0, x1, z1] of [[W, -M, W + M, H + M], [OLD_W, -M, W, 0], [OLD_W, H, W, H + M]]) {   // teto da rocha das masmorras, além do mapa
+    const fc = col('#3a3f62'); quad(x0, z0, x1, z1, 1.5); for (let v = 0; v < 6; v++) cl.push(fc.r, fc.g, fc.b);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -351,18 +428,28 @@ function buildGround(parent) {
   const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
   ground.receiveShadow = true; parent.add(ground);
 
-  // água, leito e barrancos
-  const wp = [], bp = [], bc = [], bed = col('#1c6480'), bank = col('#8d6c49');
+  // água e lava, leito e barrancos
+  const wp = [], lp = [], bp = [], bc = [], bed = col('#1c6480'), bank = col('#8d6c49'), crust = col('#33262a');
   const push6 = (arr, c) => { for (let v = 0; v < 6; v++) arr.push(c.r, c.g, c.b); };
   for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-    if (World.ground[tIdx(tx, ty)] !== G_WATER) continue;
-    wp.push(tx, 0, ty, tx, 0, ty + 1, tx + 1, 0, ty + 1, tx, 0, ty, tx + 1, 0, ty + 1, tx + 1, 0, ty);
-    bp.push(tx, -0.5, ty, tx, -0.5, ty + 1, tx + 1, -0.5, ty + 1, tx, -0.5, ty, tx + 1, -0.5, ty + 1, tx + 1, -0.5, ty); push6(bc, bed);
+    const gt = World.ground[tIdx(tx, ty)];
+    if (gt !== G_WATER && gt !== G_LAVA) continue;
+    const lava = gt === G_LAVA, deep = lava ? -0.12 : -0.5;
+    (lava ? lp : wp).push(tx, 0, ty, tx, 0, ty + 1, tx + 1, 0, ty + 1, tx, 0, ty, tx + 1, 0, ty + 1, tx + 1, 0, ty);
+    if (!lava) { bp.push(tx, -0.5, ty, tx, -0.5, ty + 1, tx + 1, -0.5, ty + 1, tx, -0.5, ty, tx + 1, -0.5, ty + 1, tx + 1, -0.5, ty); push6(bc, bed); }
     for (const [ox, oy, ax, az, bx, bz] of [[0, -1, tx, ty, tx + 1, ty], [0, 1, tx, ty + 1, tx + 1, ty + 1], [-1, 0, tx, ty, tx, ty + 1], [1, 0, tx + 1, ty, tx + 1, ty + 1]]) {
-      if (groundAt(tx + ox, ty + oy) === G_WATER) continue;
+      if (groundAt(tx + ox, ty + oy) === gt || !inMap(tx + ox, ty + oy)) continue;
       const y0 = groundAt(tx + ox, ty + oy) === G_BRIDGE ? 0.06 : 0;
-      bp.push(ax, y0, az, ax, -0.5, az, bx, -0.5, bz, ax, y0, az, bx, -0.5, bz, bx, y0, bz); push6(bc, bank);
+      bp.push(ax, y0, az, ax, deep, az, bx, deep, bz, ax, y0, az, bx, deep, bz, bx, y0, bz); push6(bc, lava ? crust : bank);
     }
+  }
+  for (const [x0, z0, x1, z1] of [[-M, 90, 0, H + M], [0, H, 61, H + M]]) {   // o mar continua além da costa
+    wp.push(x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0);
+    bp.push(x0, -0.5, z0, x0, -0.5, z1, x1, -0.5, z1, x0, -0.5, z0, x1, -0.5, z1, x1, -0.5, z0); push6(bc, bed);
+  }
+  if (lp.length) {   // lava: brilha por conta própria, mesmo no escuro das masmorras
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+    const lm = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: '#ff7a2c' })); lm.position.y = -0.12; parent.add(lm);
   }
   const bg = new THREE.BufferGeometry();
   bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3)); bg.computeVertexNormals();
@@ -384,15 +471,18 @@ function buildScenery(parent) {
   const walls = [], rocks = [], pillars = [], flowers = [], rails = [];
   for (let ty = -7; ty < MAP_H + 7; ty++) for (let tx = -7; tx < MAP_W + 7; tx++) {
     const h = hash2(tx * 13 + 5, ty * 17 + 3), h2 = hash2(tx * 7 + 3, ty * 11 + 9);
-    if (!inMap(tx, ty)) { if (h < 0.62 && !(tx >= 58 && ty >= 38)) chunk(tx, ty).trees.push([tx, ty, 0.9 + h2 * 0.4, h, h2]); continue; }
+    if (!inMap(tx, ty)) {   // mata além do mapa; não há árvore na rocha a leste nem no mar
+      if (h < 0.62 && tx < OLD_W && !(ty >= MAP_H && tx < 61) && !(tx < 0 && ty >= 90)) chunk(tx, ty).trees.push([tx, ty, 0.9 + h2 * 0.4, h, h2]);
+      continue;
+    }
     const i = tIdx(tx, ty), b = World.block[i], g = World.ground[i];
     if (b === B_TREE) {
       // árvore com chão logo ao norte vira moita, para não tapar quem passa atrás
       if (!solidTile(tx, ty - 1)) chunk(tx, ty).bushes.push([tx, ty, 0.85 + h2 * 0.3, h, h2]);
       else chunk(tx, ty).trees.push([tx, ty, !solidTile(tx, ty - 2) ? 0.72 : 0.9 + h2 * 0.38, h, h2]);
     } else if (b === B_ROCK) rocks.push([tx, ty, h, h2, g]);
-    else if (b === B_WALL) walls.push([tx, ty, wallH(tx, ty), g === G_CRYPT]);
-    else if (b === B_PILLAR) pillars.push([tx, ty, g === G_CRYPT]);
+    else if (b === B_WALL) { if (!roofed(tx, ty)) walls.push([tx, ty, wallH(tx, ty), g]); }
+    else if (b === B_PILLAR) pillars.push([tx, ty, g]);
     else if (b === B_NONE && g === G_GRASS && h < 0.1) flowers.push([tx, ty, h, h2]);
     if (g === G_BRIDGE) { if (groundAt(tx, ty - 1) === G_WATER) rails.push([tx, ty]); if (groundAt(tx, ty + 1) === G_WATER) rails.push([tx, ty + 1]); }
   }
@@ -416,7 +506,18 @@ function buildScenery(parent) {
     .add(new THREE.ConeGeometry(0.46, 0.8, 6, 1, true), '#34786a', { p: [0, 1.52, 0] })
     .add(new THREE.ConeGeometry(0.3, 0.6, 6, 1, true), '#f2f7fc', { p: [0, 1.98, 0] }).build().body;
   const snowBush = new Builder().add(ico(0.5, 0), '#e6eef6', { s: [1, 0.55, 1], p: [0, 0.24, 0] }).add(ico(0.26, 0), '#34786a', { p: [0.2, 0.34, 0.12] }).build().body;
-  const GEO = { '': [treeGeo, bushGeo], pantano: [swampTree, swampBush], serra: [snowTree, snowBush] };
+  // costa: coqueiro e moita seca · ermo: tronco queimado e toco em brasa
+  const palm = new Builder().add(cyl(0.07, 0.12, 1.55, 5, true), '#8a6a48', { p: [0.04, 0.78, 0], r: [0, 0, -0.06] });
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.3; palm.add(box(0.95, 0.05, 0.24), i & 1 ? '#3f9a5c' : '#58b06a', { p: [Math.cos(a) * 0.42, 1.52, -Math.sin(a) * 0.42], r: [0, a, -0.38] }); }
+  palm.add(ico(0.1, 0), '#6b4a3a', { p: [0.1, 1.5, 0.06] });
+  const palmGeo = palm.build().body;
+  const duneBush = new Builder().add(ico(0.42, 0), '#8f9a5a', { s: [1, 0.5, 1], p: [0, 0.2, 0] }).add(box(0.05, 0.5, 0.05), '#c9c07a', { p: [0.16, 0.34, 0.08], r: [0, 0, -0.3] }).add(box(0.05, 0.42, 0.05), '#c9c07a', { p: [-0.14, 0.3, -0.1], r: [0, 0, 0.3] }).build().body;
+  const burntTree = new Builder()
+    .add(cyl(0.07, 0.16, 1.5, 5, true), '#241f21', { p: [0, 0.75, 0] })
+    .add(box(0.06, 0.6, 0.06), '#2c2628', { p: [0.2, 1.2, 0.02], r: [0, 0, -0.75] }).add(box(0.05, 0.5, 0.05), '#2c2628', { p: [-0.18, 1.0, -0.04], r: [0, 0, 0.8] })
+    .add(box(0.05, 0.36, 0.05), '#2c2628', { p: [0.04, 1.6, 0.1], r: [0.5, 0, 0.2] }).build().body;
+  const burntStump = new Builder().add(cyl(0.16, 0.22, 0.34, 6), '#241f21', { p: [0, 0.17, 0] }).add(ico(0.12, 0), '#3b3538', { p: [0.24, 0.08, 0.1] }).build().body;
+  const GEO = { '': [treeGeo, bushGeo], pantano: [swampTree, swampBush], serra: [snowTree, snowBush], costa: [palmGeo, duneBush], ermo: [burntTree, burntStump] };
   for (const c of chunks.values()) for (const [list, geo] of [[c.trees, GEO[c.bi][0]], [c.bushes, GEO[c.bi][1]]]) {
     if (!list.length) continue;
     const m = new THREE.InstancedMesh(geo, matBody, list.length);
@@ -426,31 +527,26 @@ function buildScenery(parent) {
     });
     m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); parent.add(m);
   }
-  // a cripta é escavada na rocha: fora do mapa, ao sul e a leste dela, sobe um maciço escuro
-  const slab = new Builder()
-    .add(box(MAP_W + 14 - 59, 1.5, 14), '#3a3f62', { p: [(59 + MAP_W + 14) / 2, 0.75, MAP_H + 7] })
-    .add(box(14, 1.5, MAP_H - 39), '#3a3f62', { p: [MAP_W + 7, 0.75, (39 + MAP_H) / 2] }).build().body;
-  const slabM = new THREE.Mesh(slab, matBody); slabM.receiveShadow = true; parent.add(slabM);
   // paredes: cubo com topo claro e laterais mais escuras
   const wg = box(1, 1, 1).toNonIndexed(); wg.deleteAttribute('uv'); wg.translate(0, 0.5, 0);
   { const n = wg.attributes.normal, arr = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) { const v = n.getY(i) > 0.5 ? 1 : 0.72; arr[i * 3] = arr[i * 3 + 1] = arr[i * 3 + 2] = v; } wg.setAttribute('color', new THREE.BufferAttribute(arr, 3)); }
   const wm = new THREE.InstancedMesh(wg, matBody, walls.length);
-  walls.forEach(([tx, ty, h, crypt], i) => {
+  walls.forEach(([tx, ty, h, g], i) => {
     setInst(wm, i, tx + 0.5, 0, ty + 0.5, 0, 1, h, 1);
     const v = 0.92 + hash2(tx * 3, ty * 5) * 0.16;
-    wm.setColorAt(i, _c.set(crypt ? (h < 1 ? '#5d6492' : '#3a3f62') : '#a9b5cf').multiplyScalar(v));
+    wm.setColorAt(i, _c.set(WALL_C[g] ? WALL_C[g][h < 1 ? 0 : 1] : '#a9b5cf').multiplyScalar(v));
   });
   wm.castShadow = true; wm.receiveShadow = true; wm.computeBoundingSphere(); parent.add(wm);
   const rg = new Builder().add(ico(0.5, 0), '#ffffff', { s: [0.95, 0.72, 0.95], p: [0, 0.3, 0] }).build().body;
   const rm = new THREE.InstancedMesh(rg, matBody, rocks.length);
   rocks.forEach(([tx, ty, h, h2, g], i) => {
     setInst(rm, i, tx + 0.5, 0, ty + 0.5, h * 6.28, 0.85 + h2 * 0.3, 0.8 + h * 0.5, 0.85 + h * 0.3);
-    rm.setColorAt(i, _c.set(g === G_STONE ? '#8f9bb7' : g === G_SNOW ? '#c9d6e6' : g === G_MUD ? '#5d6a58' : '#6f7896'));
+    rm.setColorAt(i, _c.set(g === G_STONE ? '#8f9bb7' : g === G_SNOW ? '#c9d6e6' : g === G_MUD ? '#5d6a58' : g === G_SAND ? '#b9a878' : g === G_ASH ? '#2f2a2d' : g === G_ICE ? '#d6ecf8' : '#6f7896'));
   });
   rm.castShadow = true; rm.receiveShadow = true; rm.computeBoundingSphere(); parent.add(rm);
   const pg = new Builder().add(box(0.8, 0.2, 0.8), '#ffffff', { p: [0, 0.1, 0] }).add(cyl(0.27, 0.31, 1.3, 8), '#ffffff', { p: [0, 0.85, 0] }).add(box(0.78, 0.18, 0.78), '#ffffff', { p: [0, 1.59, 0] }).build().body;
   const pm = new THREE.InstancedMesh(pg, matBody, pillars.length);
-  pillars.forEach(([tx, ty, crypt], i) => { setInst(pm, i, tx + 0.5, 0, ty + 0.5, 0, 1, 1, 1); pm.setColorAt(i, _c.set(crypt ? '#6a719c' : '#c2cbe0')); });
+  pillars.forEach(([tx, ty, g], i) => { setInst(pm, i, tx + 0.5, 0, ty + 0.5, 0, 1, 1, 1); pm.setColorAt(i, _c.set(g === G_CRYPT ? '#6a719c' : g === G_ICE ? '#a9cbe3' : g === G_ASH ? '#7a5a52' : '#c2cbe0')); });
   pm.castShadow = true; pm.receiveShadow = true; pm.computeBoundingSphere(); parent.add(pm);
   const fg = new Builder().add(new THREE.OctahedronGeometry(0.07), '#ffffff', { p: [0, 0.1, 0] }).build().body;
   const fm = new THREE.InstancedMesh(fg, matBody, flowers.length * 2);
@@ -491,6 +587,19 @@ function buildProps(parent) {
       b.add(box(0.5, 0.3, 0.4), '#532939', { p: [0, 0.15, 0] }).add(box(0.34, 0.2, 0.26), '#35405b', { p: [0, 0.4, 0] })
         .add(box(0.7, 0.16, 0.34), '#bbdeef', { p: [0, 0.58, 0] }).add(cone(0.12, 0.3, 5), '#bbdeef', { p: [0.48, 0.58, 0], r: [0, 0, -Math.PI / 2] });
       const m = propMesh(b.build()); m.position.set(p.tx + 0.5, 0, p.ty + 0.5); parent.add(m);
+    } else if (p.kind === 'farol') {
+      b.add(cyl(0.8, 0.95, 0.5, 8), '#8f9bb7', { p: [0, 0.25, 0] }).add(cyl(0.5, 0.72, 3.2, 8), '#f6ead0', { p: [0, 2.1, 0] });
+      for (const y of [1.2, 2.3]) b.add(cyl(0.63 - y * 0.05, 0.66 - y * 0.05, 0.42, 8), '#bd2042', { p: [0, y, 0] });
+      b.add(cyl(0.72, 0.72, 0.12, 8), '#35405b', { p: [0, 3.76, 0] }).add(cyl(0.34, 0.34, 0.5, 6), '#ffe08a', { p: [0, 4.07, 0], glow: true }).add(cone(0.5, 0.5, 8), '#bd2042', { p: [0, 4.57, 0] });
+      b.add(box(0.4, 0.7, 0.08), '#532939', { p: [0, 0.6, 0.72] });
+      const m = propMesh(b.build()); m.position.set(p.tx + p.w / 2, 0, p.ty + p.h / 2); parent.add(m);
+    } else if (p.kind === 'wreck') {   // casco de navio encalhado, adernado
+      b.add(box(4.3, 0.95, 1.5), '#6b4a3a', { p: [0, 0.42, 0], r: [0.16, 0, 0.05] }).add(box(4.5, 0.14, 1.64), '#532939', { p: [0, 0.92, -0.08], r: [0.16, 0, 0.05] });
+      b.add(box(1.1, 0.7, 1.3), '#7d5a44', { p: [-1.55, 1.2, -0.12], r: [0.16, 0, 0.05] }).add(cone(0.76, 1.3, 4), '#6b4a3a', { p: [2.7, 0.5, 0], r: [0.16, 0, -Math.PI / 2] });
+      b.add(cyl(0.09, 0.12, 2.9, 6), '#532939', { p: [0.4, 2.1, -0.3], r: [0.3, 0, 0.22] }).add(box(1.5, 0.07, 0.07), '#532939', { p: [0.1, 2.9, -0.55], r: [0.3, 0, 0.22] });
+      b.add(box(1.2, 0.9, 0.04), '#d8ccb0', { p: [0.2, 2.4, -0.42], r: [0.3, 0, 0.22] });
+      for (const x of [-1, 0, 1]) b.add(box(0.09, 0.5, 1.56), '#3a2a26', { p: [x * 1.1, 0.5, 0], r: [0.16, 0, 0.05] });
+      const m = propMesh(b.build()); m.position.set(p.tx + p.w / 2, 0, p.ty + p.h / 2); m.rotation.y = hash2(p.tx, p.ty) * 0.3 - 0.15; parent.add(m);
     }
   }
 }
@@ -1017,9 +1126,9 @@ let mmBase = null;
 function buildMinimap() {
   mmBase = document.createElement('canvas'); mmBase.width = MAP_W * 2; mmBase.height = MAP_H * 2;
   const c = mmBase.getContext('2d');
-  const GC = ['#3f9a5c', '#1d5145', '#d0a068', '#2fa9cc', '#a45030', '#8f9bb7', '#5a6190', '#6f7a52', '#e6eef6'];
+  const GC = ['#3f9a5c', '#1d5145', '#d0a068', '#2fa9cc', '#a45030', '#8f9bb7', '#5a6190', '#6f7a52', '#e6eef6', '#e6d49a', '#5a5256', '#ff7a2c', '#a9c6dd'];
   const BC = { [B_TREE]: '#1d5145', [B_ROCK]: '#5d6785', [B_WALL]: '#1c1b33', [B_HOUSE]: '#f6ead0', [B_PILLAR]: '#c2cbe0' };
-  const WOOD = { pantano: '#22402f', serra: '#8fa6bd' };   // mata do pântano e da serra
+  const WOOD = { pantano: '#22402f', serra: '#8fa6bd', costa: '#7f8a4e', ermo: '#2a2427' };   // mata de cada bioma
   for (let ty = 0; ty < MAP_H; ty++) for (let tx = 0; tx < MAP_W; tx++) {
     const i = tIdx(tx, ty), b = World.block[i], g = World.ground[i], bi = biomeAt(tx, ty);
     c.fillStyle = bi && (b === B_TREE || (b === B_NONE && g === G_FOREST)) ? WOOD[bi] : BC[b] || GC[g]; c.fillRect(tx * 2, ty * 2, 2, 2);
@@ -1027,20 +1136,29 @@ function buildMinimap() {
 }
 function drawMinimap() {
   const cv = document.getElementById('minimap'); if (!cv || !mmBase) return;
-  const c = cv.getContext('2d'), blink = Math.floor(G.time * 3) % 2 === 0;
-  c.drawImage(mmBase, 0, 0);
-  if (!G.flags.door) { c.fillStyle = '#ffb943'; c.fillRect(72 * 2, 41 * 2, 6, 2); }
-  for (const it of G.inter) if (it.kind === 'way') { c.fillStyle = it.lit ? '#45ffdc' : '#35405b'; c.fillRect(it.tx * 2 - 1, it.ty * 2 - 1, 4, 4); }
-  c.fillStyle = '#f6ead0';   // personagens do caminho
-  for (const n of NPCS) c.fillRect(n.tx * 2 - 1, n.ty * 2 - 1, 3, 3);
-  const q = questTarget();
-  if (q && blink) { c.fillStyle = '#ffb943'; c.beginPath(); c.arc(q[0] * 2 + 1, q[1] * 2 + 1, 4, 0, 7); c.fill(); }
-  if (M.on) {   // parceiro: ponto verde-água
-    c.fillStyle = '#141128'; c.beginPath(); c.arc(M.x * U * 2, M.y * U * 2, 4, 0, 7); c.fill();
-    c.fillStyle = M.dead ? '#8f9bb7' : '#45ffdc'; c.beginPath(); c.arc(M.x * U * 2, M.y * U * 2, 2.6, 0, 7); c.fill();
+  const c = cv.getContext('2d'), blink = Math.floor(G.time * 3) % 2 === 0, CW = cv.width, CH = cv.height;
+  // O mapa não cabe mais inteiro: a janela acompanha o herói. Dentro de uma fenda ela mostra só a masmorra, ampliada.
+  const dun = P.x >= OLD_W * TILE ? DUNGEONS.find(d => P.y * U >= d.oy - 2 && P.y * U <= d.oy + 32) || DUNGEONS[0] : null;
+  const s = dun ? 4 : 2, ox = dun ? dun.ox - 9 : 0, oy = dun ? dun.oy - 2 : clamp(Math.round(P.y * U - CH / 4), 0, MAP_H - CH / 2);
+  const X = tx => (tx - ox) * s, Y = ty => (ty - oy) * s;
+  c.imageSmoothingEnabled = false;
+  c.fillStyle = '#1c1b33'; c.fillRect(0, 0, CW, CH);
+  c.drawImage(mmBase, ox * 2, oy * 2, CW / s * 2, CH / s * 2, 0, 0, CW, CH);
+  const dot = (x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+  if (!G.flags.door) { c.fillStyle = '#ffb943'; c.fillRect(X(72), Y(41), 6, 2); }
+  for (const it of G.inter) {
+    if (it.kind === 'way') { c.fillStyle = it.lit ? '#45ffdc' : '#35405b'; c.fillRect(X(it.tx) - 1, Y(it.ty) - 1, 4, 4); }
+    else if (it.kind === 'rift' || it.kind === 'riftout') {   // fenda aberta: losango na cor do grau, piscando
+      const x = X(it.x * U), y = Y(it.y * U);
+      c.fillStyle = blink ? it.color : '#141128'; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 4, y); c.lineTo(x, y + 5); c.lineTo(x - 4, y); c.fill();
+    }
   }
-  c.fillStyle = '#141128'; c.beginPath(); c.arc(P.x * U * 2, P.y * U * 2, 4, 0, 7); c.fill();
-  c.fillStyle = '#ffffff'; c.beginPath(); c.arc(P.x * U * 2, P.y * U * 2, 2.6, 0, 7); c.fill();
+  c.fillStyle = '#f6ead0';   // personagens do caminho
+  for (const n of NPCS) c.fillRect(X(n.tx) - 1, Y(n.ty) - 1, 3, 3);
+  const q = questTarget();
+  if (q && blink) dot(clamp(X(q[0]) + 1, 4, CW - 4), clamp(Y(q[1]) + 1, 4, CH - 4), 4, '#ffb943');   // alvo fora da janela aparece na borda, do lado certo
+  if (M.on) { dot(X(M.x * U), Y(M.y * U), 4, '#141128'); dot(X(M.x * U), Y(M.y * U), 2.6, M.dead ? '#8f9bb7' : '#45ffdc'); }   // parceiro: ponto verde-água
+  dot(X(P.x * U), Y(P.y * U), 4, '#141128'); dot(X(P.x * U), Y(P.y * U), 2.6, '#ffffff');
 }
 
 /* ---------- miniaturas dos modelos para a interface ---------- */

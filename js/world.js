@@ -5,6 +5,8 @@
    O mapa é gerado por código (determinístico): vila a oeste,
    bosque cortado por um rio, ruínas a leste e a cripta ao sul.
    Segundo capítulo: pântano a sudoeste e serra nevada a noroeste.
+   Terceiro capítulo: a costa ao sul do pântano e o ermo de cinzas ao sul da cripta.
+   A leste de tudo, rocha maciça: é nela que ficam as masmorras das fendas.
    ============================================================ */
 
 const World = {
@@ -16,8 +18,10 @@ const World = {
   start: { x: 12.5 * TILE, y: 33.5 * TILE }
 };
 
-// Biomas do segundo capítulo. Vale também para a mata em volta das clareiras (cor do chão e tipo de árvore).
+// Biomas do segundo e do terceiro capítulos. Vale também para a mata em volta das clareiras (cor do chão e tipo de árvore).
 function biomeAt(tx, ty) {
+  if (tx >= OLD_W) return null;
+  if (ty >= OLD_H) return tx <= 60 ? 'costa' : 'ermo';
   if (ty >= 44 && tx <= 58) return 'pantano';
   if (ty <= 19 && tx <= 35) return 'serra';
   return null;
@@ -29,7 +33,7 @@ const blockAt = (x, y) => inMap(x, y) ? World.block[tIdx(x, y)] : B_TREE;
 function solidTile(x, y) {
   if (!inMap(x, y)) return true;
   const i = tIdx(x, y);
-  return World.block[i] !== B_NONE || World.ground[i] === G_WATER;
+  return World.block[i] !== B_NONE || World.ground[i] === G_WATER || World.ground[i] === G_LAVA;
 }
 // Projéteis passam sobre água e objetos baixos, mas não por árvore ou parede
 function shotBlocked(px, py) {
@@ -78,7 +82,7 @@ function genWorld() {
     }
   }
   const rect = (x0, y0, x1, y1, fn) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) fn(x, y); };
-  const biomeGround = (x, y) => { const bi = biomeAt(x, y); return bi === 'pantano' ? G_MUD : bi === 'serra' ? G_SNOW : G_GRASS; };
+  const biomeGround = (x, y) => { const bi = biomeAt(x, y); return bi === 'pantano' ? G_MUD : bi === 'serra' ? G_SNOW : bi === 'costa' ? G_SAND : bi === 'ermo' ? G_ASH : G_GRASS; };
 
   /* ----- Vila ----- */
   blob(14, 32, 11, 9, G_GRASS, 0.12);
@@ -126,7 +130,7 @@ function genWorld() {
   for (const [x, y] of [[66, 15], [66, 20], [85, 15], [85, 20], [72, 13], [79, 13], [72, 22], [79, 22]]) put(x, y, B_PILLAR);
 
   /* ----- Cripta: rocha maciça com salas escavadas ----- */
-  rect(60, 40, MAP_W - 1, MAP_H - 1, (x, y) => { g[tIdx(x, y)] = G_CRYPT; b[tIdx(x, y)] = B_WALL; });
+  rect(60, 40, OLD_W - 1, OLD_H - 1, (x, y) => { g[tIdx(x, y)] = G_CRYPT; b[tIdx(x, y)] = B_WALL; });
   const room = (x0, y0, x1, y1) => rect(x0, y0, x1, y1, (x, y) => open(x, y, G_CRYPT));
   room(72, 39, 74, 46);     // escada
   room(65, 47, 81, 54);     // salão 1
@@ -162,14 +166,66 @@ function genWorld() {
   for (const [x, y] of [[16, 3], [17, 3], [19, 3], [20, 3], [15, 4], [21, 4]]) put(x, y, B_WALL);   // o que restou da torre
   for (const [x, y] of [[15, 5], [21, 5], [5, 4], [9, 4], [5, 8], [9, 8]]) put(x, y, B_PILLAR);      // pilares da torre e do trono
 
-  /* ----- Casas e objetos da vila (e a cabana da erveira, no pântano) ----- */
-  const houses = [[7, 27, 4, 2, 0], [17, 26, 4, 2, 1], [6, 36, 4, 2, 2], [18, 37, 4, 2, 0], [38, 50, 4, 2, 2]];
+  /* ----- Costa dos Naufrágios (sul do pântano): areia, mar e destroços ----- */
+  road([[27, 60], [26, 67]], G_MUD, G_MUD);        // desce das poças do lodo
+  road([[26, 68], [24, 73]], G_SAND, G_SAND);
+  blob(22, 77, 6.5, 4, G_SAND);                    // Porto Sal
+  blob(40, 80, 6.5, 4, G_SAND);                    // enseada dos caranguejos
+  blob(44, 88, 8, 3.5, G_SAND);                    // praia dos destroços
+  blob(8, 84, 5, 4.5, G_SAND, 0.14);               // farol
+  blob(54, 84, 5.5, 4.5, G_SAND, 0.14);            // convés do Almirante
+  for (const pts of [[[24, 80], [24, 87]], [[28, 78], [34, 79]], [[42, 83], [44, 87]], [[16, 79], [11, 83]], [[51, 87], [54, 85]]]) road(pts, G_SAND, G_SAND);
+  const seaY = x => 93 + Math.round(Math.sin(x * 0.21) * 1.3 + Math.sin(x * 0.07 + 2));   // linha da água
+  for (let x = 0; x <= 59; x++) for (let y = seaY(x) - 5; y < MAP_H; y++) {
+    const i = tIdx(x, y);
+    if (y >= seaY(x)) { g[i] = G_WATER; b[i] = B_NONE; } else if (x >= 3 && x <= 58 && b[i] === B_TREE) open(x, y, G_SAND);   // faixa de praia
+  }
+
+  /* ----- Ermo de Cinzas (sul da cripta): basalto, brasas e poças de lava ----- */
+  road([[59, 84], [64, 82]], G_ASH, G_ASH);        // sai do convés do Almirante
+  blob(68, 80, 5, 4, G_ASH);                       // acampamento da forja
+  blob(80, 76, 7, 4.5, G_ASH);                     // campo de brasas
+  blob(78, 90, 7, 4, G_ASH);                       // veios de brasa
+  blob(92, 84, 4.5, 3.5, G_ASH, 0.12);             // posto do último vigia
+  blob(95, 92, 6, 4.5, G_ASH, 0.14);               // caldeira de Vorgrath
+  blob(100, 73, 2.6, 2.2, G_ASH);                  // recanto do baú
+  for (const [x, y, rx, ry] of [[74, 85, 2.2, 1.3], [87, 79, 1.5, 2], [85, 93, 2.2, 1.2], [70, 93, 2.6, 1.5], [90, 73, 2.4, 1.2], [102, 84, 1, 2.6], [64, 76, 1.6, 1.2],
+    [89, 96, 1.4, 0.9], [101, 96, 1.2, 0.9]]) blob(x, y, rx, ry, G_LAVA, 0.1);
+  for (const pts of [[[72, 79], [77, 77]], [[86, 77], [90, 82]], [[70, 84], [74, 89]], [[84, 89], [89, 86]], [[93, 87], [94, 89]], [[86, 75], [98, 73]]]) road(pts, G_ASH, G_ASH);
+
+  /* ----- Rocha a leste: as masmorras das fendas ----- */
+  rect(OLD_W, 0, MAP_W - 1, MAP_H - 1, (x, y) => { g[tIdx(x, y)] = G_CRYPT; b[tIdx(x, y)] = B_WALL; });
+  for (const D of DUNGEONS) {
+    const X = D.ox, Y = D.oy, gr = D.ground;
+    rect(X - 1, Y - 1, X + 34, Y + 30, (x, y) => { if (inb(x, y)) g[tIdx(x, y)] = gr; });
+    for (const [x0, y0, x1, y1] of D.rooms || []) rect(X + x0, Y + y0, X + x1, Y + y1, (x, y) => open(x, y, gr));
+    for (const [cx, cy, rx, ry] of D.caves || []) blob(X + cx, Y + cy, rx, ry, gr, 0.16);
+    for (const [x0, y0, x1, y1] of D.tunnels || []) {
+      const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
+      for (let s = 0; s <= n; s++) {
+        const x = X + lerp(x0, x1, s / n), y = Y + lerp(y0, y1, s / n);
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) if (Math.hypot(Math.round(x + ox) - x, Math.round(y + oy) - y) <= 1.1) open(Math.round(x + ox), Math.round(y + oy), gr);
+      }
+    }
+    for (const [x0, y0, x1, y1] of D.lava || []) rect(X + x0, Y + y0, X + x1, Y + y1, (x, y) => open(x, y, G_LAVA));
+    for (const [x, y] of D.pillars || []) put(X + x, Y + y, B_PILLAR);
+    for (const [x, y] of D.rocks || []) put(X + x, Y + y, B_ROCK);
+  }
+
+  /* ----- Casas e objetos da vila (e a cabana da erveira, a casa do porto e a forja do ermo) ----- */
+  const houses = [[7, 27, 4, 2, 0], [17, 26, 4, 2, 1], [6, 36, 4, 2, 2], [18, 37, 4, 2, 0], [38, 50, 4, 2, 2], [17, 73, 4, 2, 1], [65, 76, 4, 2, 0]];
   for (const [hx, hy, w, h, v] of houses) {
-    rect(hx - 1, hy - 1, hx + w, hy + h + 1, (x, y) => { if (b[tIdx(x, y)] === B_TREE) open(x, y, biomeAt(x, y) === 'pantano' ? G_MUD : G_GRASS); });
+    rect(hx - 1, hy - 1, hx + w, hy + h + 1, (x, y) => { if (b[tIdx(x, y)] === B_TREE) open(x, y, biomeGround(x, y)); });
     rect(hx, hy, hx + w - 1, hy + h - 1, (x, y) => put(x, y, B_HOUSE));
     World.props.push({ kind: 'house', tx: hx, ty: hy, w, h, v });
   }
   put(20, 29, B_OBJ); World.props.push({ kind: 'anvil', tx: 20, ty: 29 });
+  // farol e cascos de navio da costa: ocupam o chão como as casas
+  for (const [kind, hx, hy, w, h] of [['farol', 4, 80, 2, 2], ['wreck', 35, 89, 5, 2], ['wreck', 50, 80, 5, 2]]) {
+    rect(hx - 1, hy - 1, hx + w, hy + h, (x, y) => { if (b[tIdx(x, y)] === B_TREE) open(x, y, G_SAND); });
+    rect(hx, hy, hx + w - 1, hy + h - 1, (x, y) => put(x, y, B_HOUSE));
+    World.props.push({ kind, tx: hx, ty: hy, w, h });
+  }
 
   /* ----- Reservas: nada de pedra ou árvore solta em cima de coisa importante ----- */
   const reserved = new Set();
@@ -179,6 +235,8 @@ function genWorld() {
   for (const o of [...CHESTS, ...WAYSTONES, ...NPCS]) reserve(o.tx, o.ty, 1);
   for (const n of NPCS) for (const s of n.spots || []) reserve(s[1], s[2], 1);
   for (const [x, y] of BARRELS) reserve(x, y, 0);
+  for (const [x, y] of RIFT_SPOTS) reserve(x, y, 1);
+  for (const q of QUESTS) for (const [x, y] of q.spots || []) reserve(x, y, 1);
 
   /* ----- Árvores e pedras soltas nas clareiras, entulho nas ruínas ----- */
   const openNeighbors = (x, y) => { let n = 0; for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) if ((ox || oy) && !solidTile(x + ox, y + oy)) n++; return n; };
@@ -190,11 +248,13 @@ function genWorld() {
     if (g[i] === G_GRASS && x < 61 && openNeighbors(x, y) === 8) { if (h < 0.035) scatter.push([i, B_TREE]); else if (h < 0.06) scatter.push([i, B_ROCK]); }
     if (g[i] === G_STONE && openNeighbors(x, y) === 8 && h < 0.035) scatter.push([i, B_ROCK]);
   }
-  for (let y = 2; y < MAP_H - 2; y++) for (let x = 2; x < 59; x++) {   // troncos mortos no pântano, pinheiros e pedras na serra
+  for (let y = 2; y < MAP_H - 2; y++) for (let x = 2; x < OLD_W; x++) {   // troncos mortos no pântano, pinheiros e pedras na serra, coqueiros na costa, árvores queimadas no ermo
     const i = tIdx(x, y);
-    if (b[i] !== B_NONE || reserved.has(i) || (g[i] !== G_MUD && g[i] !== G_SNOW) || openNeighbors(x, y) !== 8) continue;
+    if (b[i] !== B_NONE || reserved.has(i) || openNeighbors(x, y) !== 8) continue;
     const h = hash2(x * 13 + 5, y * 17 + 3);
-    if (h < 0.045) scatter.push([i, B_TREE]); else if (h < 0.075) scatter.push([i, B_ROCK]);
+    if (g[i] === G_MUD || g[i] === G_SNOW) { if (h < 0.045) scatter.push([i, B_TREE]); else if (h < 0.075) scatter.push([i, B_ROCK]); }
+    else if (g[i] === G_SAND) { if (h < 0.02) scatter.push([i, B_TREE]); else if (h < 0.04) scatter.push([i, B_ROCK]); }
+    else if (g[i] === G_ASH) { if (h < 0.03) scatter.push([i, B_TREE]); else if (h < 0.075) scatter.push([i, B_ROCK]); }
   }
   for (const [i, t] of scatter) b[i] = t;
 
@@ -206,7 +266,7 @@ function genWorld() {
     }
     b[tIdx(o.tx, o.ty)] = B_OBJ;
   }
-  for (const s of SPAWNS) { const i = tIdx(s[1], s[2]); if (b[i] === B_TREE || b[i] === B_ROCK) { b[i] = B_NONE; if (g[i] === G_FOREST) g[i] = biomeGround(s[1], s[2]); } }
+  for (const s of [...SPAWNS, ...RIFT_SPOTS.map(p => [0, p[0], p[1]])]) { const i = tIdx(s[1], s[2]); if (b[i] === B_TREE || b[i] === B_ROCK) { b[i] = B_NONE; if (g[i] === G_FOREST) g[i] = biomeGround(s[1], s[2]); } }
 
   /* ----- Barris: só em chão livre, e nunca fechando uma passagem ----- */
   for (const [x, y] of BARRELS) {
@@ -219,7 +279,7 @@ function genWorld() {
   for (let y = 1; y < MAP_H - 2; y++) for (let x = 1; x < MAP_W - 1; x++) {
     const i = tIdx(x, y);
     if ((b[i] !== B_WALL && b[i] !== B_PILLAR) || solidTile(x, y + 1)) continue;
-    const crypt = g[i] === G_CRYPT;
+    const crypt = g[i] === G_CRYPT || g[i] === G_ICE || g[i] === G_ASH;
     const h = hash2(x * 31 + 1, y * 29 + 7);
     if (b[i] === B_PILLAR ? crypt : (h < (crypt ? 0.26 : 0.1) && b[tIdx(x - 1, y)] !== B_PILLAR))
       World.torches.push({ x: (x + 0.5) * TILE, y: (y + 1) * TILE - 12 });
@@ -319,14 +379,18 @@ const ZONES = {
   ruinas: { name: 'Ruínas da Fortaleza', dark: 0.24, tier: 2 },
   cripta: { name: 'Cripta de Aldervane', dark: 0.8, tier: 3 },
   pantano: { name: 'Pântano das Brumas', dark: 0.34, tier: 3 },
-  serra: { name: 'Serra do Vigia', dark: 0.04, tier: 3 }
+  serra: { name: 'Serra do Vigia', dark: 0.04, tier: 3 },
+  costa: { name: 'Costa dos Naufrágios', dark: 0.05, tier: 3 },
+  ermo: { name: 'Ermo de Cinzas', dark: 0.4, tier: 3 },
+  fenda: { name: 'Fenda', dark: 0.7, tier: 3 }
 };
 function zoneAt(px, py) {
   const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
+  if (tx >= OLD_W) return 'fenda';
   const g = groundAt(tx, ty);
   if (g === G_CRYPT) return 'cripta';
   if (g === G_STONE) return 'ruinas';
-  if (g === G_MUD || g === G_SNOW || g === G_BRIDGE) { const bi = biomeAt(tx, ty); if (bi) return bi; }
+  if (g === G_MUD || g === G_SNOW || g === G_BRIDGE || g === G_SAND || g === G_ASH) { const bi = biomeAt(tx, ty); if (bi) return bi; }
   if (tx < 26) return 'vila';
   return 'bosque';
 }

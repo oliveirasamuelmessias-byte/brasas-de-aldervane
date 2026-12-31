@@ -7,10 +7,12 @@
    ============================================================ */
 
 const TILE = 40;
-const MAP_W = 104, MAP_H = 68;
+const MAP_W = 150, MAP_H = 100;
+// Tamanho do mapa até a versão 0.7. Ao sul de OLD_H ficam a costa e o ermo; a leste de OLD_W, a rocha onde as fendas abrem as suas masmorras.
+const OLD_W = 104, OLD_H = 68;
 
 // Tipos de chão
-const G_GRASS = 0, G_FOREST = 1, G_DIRT = 2, G_WATER = 3, G_BRIDGE = 4, G_STONE = 5, G_CRYPT = 6, G_MUD = 7, G_SNOW = 8;
+const G_GRASS = 0, G_FOREST = 1, G_DIRT = 2, G_WATER = 3, G_BRIDGE = 4, G_STONE = 5, G_CRYPT = 6, G_MUD = 7, G_SNOW = 8, G_SAND = 9, G_ASH = 10, G_LAVA = 11, G_ICE = 12;
 // Tipos de bloqueio (o que fica em cima do chão)
 const B_NONE = 0, B_TREE = 1, B_ROCK = 2, B_WALL = 3, B_HOUSE = 4, B_OBJ = 5, B_DOOR = 6, B_PILLAR = 7;
 
@@ -162,12 +164,29 @@ const ENEMIES = {
   lobon:     { name: 'Lobo das Neves',     lvl: 8, hp: 80,  dmg: 21, spd: 165, r: 13, xp: 48,  gold: [8, 16],    aggro: 260, ai: 'lunge',  tier: 3, light: true },
   xama:      { name: 'Xamã da Serra',      lvl: 9, hp: 70,  dmg: 22, spd: 100, r: 12, xp: 54,  gold: [10, 18],   aggro: 350, ai: 'ranged', tier: 3, light: true, shot: 'shard', volley: 2, fan: 0.16, shotSpd: 400 },
   troll:     { name: 'Troll da Neve',      lvl: 9, hp: 280, dmg: 27, spd: 80,  r: 23, xp: 120, gold: [16, 28],   aggro: 320, ai: 'ogre',   tier: 3 },
-  hrim:      { name: 'Hrimgar, o Rei da Serra', lvl: 10, hp: 2000, dmg: 34, spd: 86, r: 28, xp: 700, gold: [220, 280], aggro: 340, ai: 'king', tier: 3, boss: true, unique: 'rei', brood: 'lobon', finale: 2 }
+  hrim:      { name: 'Hrimgar, o Rei da Serra', lvl: 10, hp: 2000, dmg: 34, spd: 86, r: 28, xp: 700, gold: [220, 280], aggro: 340, ai: 'king', tier: 3, boss: true, unique: 'rei', brood: 'lobon', finale: 2 },
+  // Terceiro capítulo: Costa dos Naufrágios
+  // tide: no lugar da chuva de cinzas, o chefe manda uma onda em linha · burst 'ash': estoura em brasa
+  caranguejo: { name: 'Caranguejo-Ferro',  lvl: 10, hp: 150, dmg: 23, spd: 150, r: 15, xp: 66,  gold: [10, 20],   aggro: 250, ai: 'lunge',  tier: 3 },
+  afogado:   { name: 'Marujo Afogado',     lvl: 11, hp: 130, dmg: 27, spd: 104, r: 13, xp: 74,  gold: [12, 22],   aggro: 290, ai: 'melee',  tier: 3, reach: 54, windup: 0.46 },
+  arpoador:  { name: 'Arpoador Afogado',   lvl: 11, hp: 92,  dmg: 26, spd: 96,  r: 12, xp: 78,  gold: [12, 22],   aggro: 380, ai: 'ranged', tier: 3, light: true, shotSpd: 520 },
+  corvane:   { name: 'Corvane, o Almirante Afogado', lvl: 12, hp: 2500, dmg: 37, spd: 96, r: 25, xp: 950, gold: [280, 340], aggro: 380, ai: 'boss', tier: 3, boss: true, unique: 'corv', brood: 'afogado', tide: true },
+  // Terceiro capítulo: Ermo de Cinzas
+  // erupt: depois de cada machadada, o chão cospe lava em volta do herói · ember: o que o chefe larga queima em vez de envenenar
+  diabrete:  { name: 'Diabrete de Brasa',  lvl: 12, hp: 120, dmg: 27, spd: 112, r: 13, xp: 84,  gold: [12, 24],   aggro: 260, ai: 'hop',    tier: 3, light: true, burst: 'ash' },
+  salamandra: { name: 'Salamandra',        lvl: 12, hp: 110, dmg: 28, spd: 100, r: 13, xp: 88,  gold: [14, 24],   aggro: 360, ai: 'ranged', tier: 3, light: true, shot: 'fire', volley: 3, fan: 0.22, shotSpd: 330 },
+  golem:     { name: 'Golem de Escória',   lvl: 13, hp: 460, dmg: 33, spd: 76,  r: 23, xp: 190, gold: [22, 36],   aggro: 320, ai: 'ogre',   tier: 3 },
+  vorgrath:  { name: 'Vorgrath, a Forja Viva', lvl: 14, hp: 3300, dmg: 41, spd: 84, r: 30, xp: 1400, gold: [380, 460], aggro: 360, ai: 'king', tier: 3, boss: true, unique: 'vorg', brood: 'diabrete', erupt: true, ember: true, finale: 3 },
+  // Guardiões das fendas. O nível vem do grau da fenda; curve: vida, dano e XP = a + b × nível
+  g_ossos:   { name: 'Guardião dos Ossos',  lvl: 5, hp: 495, dmg: 21, spd: 92, r: 22, xp: 190, gold: [40, 60], aggro: 420, ai: 'boss',  tier: 2, boss: true, guard: true, brood: 'esqueleto', curve: { hp: [120, 75], dmg: [13, 1.6], xp: [40, 30] } },
+  g_gelo:    { name: 'Guardião do Gelo',    lvl: 8, hp: 720, dmg: 26, spd: 86, r: 26, xp: 280, gold: [60, 90], aggro: 420, ai: 'king',  tier: 3, boss: true, guard: true, brood: 'lobon', curve: { hp: [120, 75], dmg: [13, 1.6], xp: [40, 30] } },
+  g_forja:   { name: 'Coração da Fornalha', lvl: 13, hp: 1095, dmg: 34, spd: 74, r: 30, xp: 430, gold: [90, 130], aggro: 420, ai: 'brood', tier: 3, boss: true, guard: true, brood: 'diabrete', ember: true, curve: { hp: [120, 75], dmg: [13, 1.6], xp: [40, 30] } }
 };
 // Quanto cada nível acima (ou abaixo) do nível da tabela muda o bicho
 const ENEMY_STEP = { hp: 0.15, dmg: 0.08, xp: 0.12 };
 function enemyStats(type, lvl) {
   const d = ENEMIES[type]; lvl = lvl || d.lvl;
+  if (d.curve) { const c = d.curve; return { lvl, hp: Math.round(c.hp[0] + c.hp[1] * lvl), dmg: c.dmg[0] + c.dmg[1] * lvl, xp: Math.round(c.xp[0] + c.xp[1] * lvl) }; }
   const f = s => Math.max(0.5, 1 + s * (lvl - d.lvl));
   return { lvl, hp: Math.round(d.hp * f(ENEMY_STEP.hp)), dmg: d.dmg * f(ENEMY_STEP.dmg), xp: Math.round(d.xp * f(ENEMY_STEP.xp)) };
 }
@@ -207,7 +226,60 @@ const SPAWNS = [
   ['troll', 30, 5, 9], ['troll', 32, 8, 9], ['troll', 29, 9, 9], ['xama', 32, 3, 9], ['xama', 33, 10, 9], ['xama', 29, 4, 9],
   ['hrim', 7, 6, 10], ['xama', 4, 8, 9], ['xama', 10, 5, 9]
 ];
+// Terceiro capítulo: a costa (níveis 10 e 11) e o ermo (12 e 13)
+SPAWNS.push(
+  ['caranguejo', 36, 79, 10], ['caranguejo', 38, 81, 10], ['caranguejo', 40, 78, 10], ['caranguejo', 42, 81, 10], ['caranguejo', 44, 79, 10], ['caranguejo', 41, 82, 10],
+  ['afogado', 40, 87, 11], ['afogado', 44, 89, 11], ['afogado', 47, 87, 11], ['afogado', 49, 89, 11], ['arpoador', 42, 86, 11], ['arpoador', 46, 90, 11], ['arpoador', 50, 86, 11],
+  ['corvane', 54, 84, 12],
+  ['diabrete', 76, 75, 12], ['diabrete', 79, 77, 12], ['diabrete', 82, 74, 12], ['diabrete', 84, 77, 12], ['diabrete', 81, 79, 12], ['salamandra', 78, 73, 12], ['salamandra', 85, 75, 12], ['salamandra', 83, 79, 12],
+  ['golem', 74, 90, 13], ['golem', 79, 91, 13], ['golem', 82, 89, 13], ['salamandra', 77, 88, 13], ['salamandra', 81, 92, 13],
+  ['vorgrath', 95, 92, 14]
+);
 const SUMMON_LVL = 5;   // nível dos caídos que Morvath ergue
+
+/* ---------- fendas ----------
+   Portais que se abrem pelo mundo e levam a uma masmorra. Cada fenda tem um grau de perigo, de E a S:
+   lvl: nível dos monstros (o guardião tem um a mais) · need: nível do herói para o grau começar a aparecer
+   pool: quem vive lá dentro · guard: o guardião · theme: qual das masmorras (DUNGEONS) */
+const RIFT = {
+  ranks: [
+    { id: 'E', lvl: 2,  need: 2,  pool: ['gosma', 'lobo', 'goblin'],          guard: 'g_ossos', theme: 0, color: '#8fd3ff' },
+    { id: 'D', lvl: 4,  need: 3,  pool: ['goblin', 'arqueiro', 'esqueleto'],  guard: 'g_ossos', theme: 0, color: '#7fe08f' },
+    { id: 'C', lvl: 6,  need: 5,  pool: ['lobon', 'xama', 'aparicao'],        guard: 'g_gelo',  theme: 1, color: '#ffe08a' },
+    { id: 'B', lvl: 9,  need: 7,  pool: ['lobon', 'xama', 'troll'],           guard: 'g_gelo',  theme: 1, color: '#ffb943' },
+    { id: 'A', lvl: 12, need: 10, pool: ['diabrete', 'salamandra', 'afogado'], guard: 'g_forja', theme: 2, color: '#ff8a5c' },
+    { id: 'S', lvl: 15, need: 13, pool: ['diabrete', 'salamandra', 'golem'],  guard: 'g_forja', theme: 2, color: '#c47bff' }
+  ],
+  themes: ['Catacumba', 'Gruta de Gelo', 'Fornalha'],
+  max: 2,            // fendas abertas ao mesmo tempo
+  first: 25,         // segundos até a primeira fenda depois que o herói chega ao nível 2
+  gap: [80, 120],    // intervalo entre uma fenda e a próxima
+  life: 300,         // segundos até uma fenda aberta romper
+  unstable: 0.18,    // chance de a fenda ser instável: um grau acima, passagem fechada lá dentro, prêmio maior
+  spill: 150         // segundos que os monstros de um rompimento ficam soltos
+};
+// Onde uma fenda pode se abrir (ladrilhos)
+const RIFT_SPOTS = [[26, 33], [28, 23], [30, 39], [52, 22], [47, 12], [54, 42], [77, 17], [85, 33], [22, 53], [44, 50], [27, 15], [31, 10], [30, 88], [12, 86], [77, 79], [89, 85]];
+/* Masmorras das fendas, escavadas na rocha a leste do mapa: 34 × 30 ladrilhos a partir do canto (ox, oy).
+   rooms: salas e corredores [x0, y0, x1, y1] · caves: grutas [cx, cy, rx, ry] · tunnels: passagens [x0, y0, x1, y1]
+   lava: poças [x0, y0, x1, y1] · pillars e rocks · entry: onde o herói chega · packs: onde ficam os grupos
+   boss: o guardião · out: a saída que se abre quando ele cai */
+const DUNGEONS = [
+  { ox: 114, oy: 2, ground: G_CRYPT,
+    rooms: [[1, 12, 6, 17], [7, 14, 9, 15], [10, 10, 18, 19], [19, 12, 21, 13], [22, 2, 31, 13], [26, 14, 27, 17], [20, 18, 32, 28]],
+    pillars: [[11, 11], [17, 11], [11, 18], [17, 18], [24, 5], [29, 5], [24, 10], [29, 10], [22, 20], [30, 20], [22, 26], [30, 26]],
+    entry: [3, 14], packs: [[14, 12], [14, 17], [26, 4], [27, 8], [26, 12]], boss: [26, 23], out: [26, 27] },
+  { ox: 114, oy: 35, ground: G_ICE,
+    caves: [[4, 24, 3.4, 3], [12, 16, 4.6, 4.2], [24, 8, 6.2, 4.6], [26, 23, 6, 5]],
+    tunnels: [[4, 24, 12, 16], [12, 16, 24, 8], [24, 8, 26, 23]],
+    rocks: [[12, 13], [22, 10], [28, 6], [22, 21], [30, 25]],
+    entry: [4, 24], packs: [[10, 15], [14, 18], [21, 7], [27, 9], [25, 5]], boss: [26, 23], out: [26, 26] },
+  { ox: 114, oy: 68, ground: G_ASH,
+    rooms: [[14, 1, 19, 5], [16, 6, 17, 8], [9, 9, 24, 16], [25, 12, 27, 13], [28, 6, 32, 22], [27, 21, 27, 22], [6, 19, 26, 28]],
+    lava: [[15, 12, 18, 13], [8, 20, 9, 21], [23, 26, 24, 27], [30, 13, 30, 15]],
+    pillars: [[11, 10], [22, 10], [11, 15], [22, 15], [10, 22], [22, 22], [10, 26], [20, 26]],
+    entry: [16, 3], packs: [[12, 12], [21, 13], [30, 9], [30, 19], [29, 11]], boss: [16, 24], out: [16, 27] }
+];
 
 // Baús: id, ladrilho, tier do saque, raridade mínima
 const CHESTS = [

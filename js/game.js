@@ -735,7 +735,7 @@ function strike(e, t, reach, arc, kb) {
 }
 // mult: fração do dano do inimigo que o projétil carrega
 function fireShot(e, x, y, ang, spd, mult, kind) {
-  const s = { id: nextSid(), kind, enemy: true, x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: kind === 'shard' ? 7 : kind === 'glob' ? 8 : 5, dmg: e.dmg * mult, lvl: e.lvl, life: 2.4, ang };
+  const s = { id: nextSid(), kind, enemy: true, x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: kind === 'shard' ? 7 : kind === 'glob' || kind === 'fire' ? 8 : 5, dmg: e.dmg * mult, lvl: e.lvl, life: 2.4, ang };
   G.shots.push(s); Net.shot(s);
 }
 function addHazard(h) { h.t = 0; h.id = ++G.hid; G.hazards.push(h); Net.hazard(h); return h; }
