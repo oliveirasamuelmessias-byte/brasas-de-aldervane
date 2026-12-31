@@ -253,32 +253,32 @@ const RIFT = {
   themes: ['Catacumba', 'Gruta de Gelo', 'Fornalha'],
   max: 2,            // fendas abertas ao mesmo tempo
   first: 25,         // segundos até a primeira fenda depois que o herói chega ao nível 2
-  gap: [80, 120],    // intervalo entre uma fenda e a próxima
-  life: 300,         // segundos até uma fenda aberta romper
+  gap: [110, 170],   // intervalo entre uma fenda e a próxima
+  life: 330,         // segundos até uma fenda aberta romper
   unstable: 0.18,    // chance de a fenda ser instável: um grau acima, passagem fechada lá dentro, prêmio maior
-  spill: 150         // segundos que os monstros de um rompimento ficam soltos
+  spill: 120         // segundos que os monstros de um rompimento ficam soltos
 };
 // Onde uma fenda pode se abrir (ladrilhos)
 const RIFT_SPOTS = [[26, 33], [28, 23], [30, 39], [52, 22], [47, 12], [54, 42], [77, 17], [85, 33], [22, 53], [44, 50], [27, 15], [31, 10], [30, 88], [12, 86], [77, 79], [89, 85]];
 /* Masmorras das fendas, escavadas na rocha a leste do mapa: 34 × 30 ladrilhos a partir do canto (ox, oy).
    rooms: salas e corredores [x0, y0, x1, y1] · caves: grutas [cx, cy, rx, ry] · tunnels: passagens [x0, y0, x1, y1]
-   lava: poças [x0, y0, x1, y1] · pillars e rocks · entry: onde o herói chega · packs: onde ficam os grupos
+   lava: poças [x0, y0, x1, y1] · pillars e rocks · entry: onde o herói chega · back: a passagem de volta · packs: onde ficam os grupos
    boss: o guardião · out: a saída que se abre quando ele cai */
 const DUNGEONS = [
   { ox: 114, oy: 2, ground: G_CRYPT,
     rooms: [[1, 12, 6, 17], [7, 14, 9, 15], [10, 10, 18, 19], [19, 12, 21, 13], [22, 2, 31, 13], [26, 14, 27, 17], [20, 18, 32, 28]],
     pillars: [[11, 11], [17, 11], [11, 18], [17, 18], [24, 5], [29, 5], [24, 10], [29, 10], [22, 20], [30, 20], [22, 26], [30, 26]],
-    entry: [3, 14], packs: [[14, 12], [14, 17], [26, 4], [27, 8], [26, 12]], boss: [26, 23], out: [26, 27] },
+    entry: [3, 14], back: [1, 14], packs: [[14, 12], [14, 17], [26, 4], [27, 8], [26, 12]], boss: [26, 23], out: [26, 27] },
   { ox: 114, oy: 35, ground: G_ICE,
     caves: [[4, 24, 3.4, 3], [12, 16, 4.6, 4.2], [24, 8, 6.2, 4.6], [26, 23, 6, 5]],
     tunnels: [[4, 24, 12, 16], [12, 16, 24, 8], [24, 8, 26, 23]],
     rocks: [[12, 13], [22, 10], [28, 6], [22, 21], [30, 25]],
-    entry: [4, 24], packs: [[10, 15], [14, 18], [21, 7], [27, 9], [25, 5]], boss: [26, 23], out: [26, 26] },
+    entry: [4, 24], back: [2, 24], packs: [[10, 15], [14, 18], [21, 7], [27, 9], [25, 5]], boss: [26, 23], out: [26, 26] },
   { ox: 114, oy: 68, ground: G_ASH,
     rooms: [[14, 1, 19, 5], [16, 6, 17, 8], [9, 9, 24, 16], [25, 12, 27, 13], [28, 6, 32, 22], [27, 21, 27, 22], [6, 19, 26, 28]],
     lava: [[15, 12, 18, 13], [8, 20, 9, 21], [23, 26, 24, 27], [30, 13, 30, 15]],
     pillars: [[11, 10], [22, 10], [11, 15], [22, 15], [10, 22], [22, 22], [10, 26], [20, 26]],
-    entry: [16, 3], packs: [[12, 12], [21, 13], [30, 9], [30, 19], [29, 11]], boss: [16, 24], out: [16, 27] }
+    entry: [16, 3], back: [16, 1], packs: [[12, 12], [21, 13], [30, 9], [30, 19], [29, 11]], boss: [16, 24], out: [16, 27] }
 ];
 
 // Baús: id, ladrilho, tier do saque, raridade mínima

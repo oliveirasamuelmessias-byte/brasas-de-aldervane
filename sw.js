@@ -3,7 +3,7 @@
 const CACHE = 'aldervane-v7';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/data.js', 'js/world.js', 'js/audio.js', 'js/music.js', 'js/game.js', 'js/net.js', 'js/ui.js', 'js/render3d.js',
+  'js/data.js', 'js/world.js', 'js/audio.js', 'js/music.js', 'js/game.js', 'js/fendas.js', 'js/net.js', 'js/ui.js', 'js/render3d.js',
   'assets/models.js',
   'vendor/peerjs.min.js', 'vendor/three.module.min.js', 'vendor/GLTFLoader.js', 'vendor/BufferGeometryUtils.js',
   'vendor/fonts/LilitaOne-latin.woff2', 'vendor/fonts/Nunito-latin.woff2',

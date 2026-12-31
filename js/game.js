@@ -11,7 +11,7 @@ const SAVE_KEY = 'aldervane.save.v2';
 const G = {
   state: 'title',           // title | play | dialog | panel | dead | victory
   time: 0, enemies: [], shots: [], hazards: [], pickups: [], parts: [], texts: [], inter: [], barrels: [],
-  flags: { key: false, door: false, ogro: false, boss: false, lodo: false, rei: false },   // lodo e rei: chefes do segundo capítulo
+  flags: { key: false, door: false, ogro: false, boss: false, lodo: false, rei: false, corv: false, vorg: false },   // lodo e rei: chefes do segundo capítulo · corv e vorg: do terceiro
   quest: { step: 0, n: 0 }, chests: {}, ways: {},   // step: passo atual da trilha (QUESTS) · n: abates contados no passo
   respawn: { x: 14.5 * TILE, y: 33.5 * TILE },
   stats: { kills: 0, deaths: 0, time: 0 },
@@ -68,7 +68,8 @@ function newPlayer(cls) {
     cd1: 0, cd2: 0, potCd: 0, spinT: 0, spinHit: null, novaT: 0,
     walkT: 0, moving: false, dead: false, kbx: 0, kby: 0, stDelay: 0, combatT: 0,
     rageT: 0, hideT: 0, ambush: 0, pactCd: 0,  // Fúria · Sumiço · golpe crítico garantido ao sair do Sumiço · recarga do Pacto das Sombras
-    sov: null, sovCd: 0                         // sombra de chefe presa pelo Necromante { type, lvl } · recarga para chamá-la
+    sov: null, sovCd: 0,                        // sombra de chefe presa pelo Necromante { type, lvl } · recarga para chamá-la
+    seal: { n: 0, best: -1 }                    // fendas seladas · maior grau já selado (-1: nenhum)
   });
   G.allies = [];
   G.ps = pStats();
@@ -112,6 +113,7 @@ function buildWorld() {
   for (const w of WAYSTONES) G.inter.push({ kind: 'way', id: w.id, name: w.name, tx: w.tx, ty: w.ty, lit: !!G.ways[w.id], ...c(w) });
   G.inter.push({ kind: 'door', id: 'door', x: 73.5 * TILE, y: 41.5 * TILE, open: G.flags.door });
   G.barrels = World.barrels.map((b, i) => ({ i, tx: b.tx, ty: b.ty, broken: false, ...c(b) }));
+  syncRiftInter();
 }
 function spawnEnemy(type, x, y, opts) {
   const d = ENEMIES[type], st = enemyStats(type, opts && opts.lvl), hp = Math.round(st.hp * coopHp(d));
@@ -526,7 +528,7 @@ function playerDie() {
   Sfx.play('death');
 }
 function respawnPlayer() {
-  P.dead = false; P.x = G.respawn.x; P.y = G.respawn.y;
+  P.dead = false; P.x = G.respawn.x; P.y = G.respawn.y; G.myRift = null;
   G.ps = pStats(); P.hp = G.ps.maxHp; P.mp = G.ps.maxMp; P.st = 100;
   P.inv = 1.2; P.kbx = P.kby = 0; P.combatT = 0;
   if (!M.on) { resetEnemies(); G.shots = []; G.hazards = []; }   // em dupla o mundo só volta atrás quando os dois caem
@@ -546,7 +548,7 @@ function riseWait() {
 function resetEnemies() {
   G.enemies = G.enemies.filter(e => !e.summoned);
   for (const e of G.enemies) {
-    if (e.dead && e.def.unique) continue;
+    if (e.dead && (e.def.unique || e.temp)) continue;
     e.dead = false; e.x = e.sx; e.y = e.sy; e.hp = e.maxHp; e.aggro = false; e.state = 'idle';
     e.alpha = 1; e.kbx = e.kby = 0; e.sum1 = e.sum2 = false; e.pending = 0; e.home = false; e.dmgBy = null; e.fury = false;
   }
@@ -662,7 +664,8 @@ function killEnemy(e, by, ally) {
     const inOrder = q.t === 'boss' && q.unique === d.unique;   // fora de ordem o chefe cai, mas a trilha segue de onde estava
     if (d.finale && inOrder) { G.victoryT = 3; G.finale = d.finale; }
     if (inOrder) { questReward(); setStep(G.quest.step + 1); } else saveGame();
-  } else if (d.burst) addHazard({ x: e.x, y: e.y, r: 62, dur: 0.8, dmg: e.dmg * 0.9, lvl: e.lvl, kb: 320, tox: true });   // a Gosma do Lodo estoura depois de morta
+  } else if (d.burst) addHazard({ x: e.x, y: e.y, r: 62, dur: 0.8, dmg: e.dmg * 0.9, lvl: e.lvl, kb: 320, tox: d.burst !== 'ash', ash: d.burst === 'ash' });   // a Gosma do Lodo e o Diabrete estouram depois de mortos
+  if (d.guard && e.rift) sealRift();
 }
 function spawnPickup(kind, x, y, o) {
   const a = Math.random() * Math.PI * 2, s = rand(60, 150);
@@ -674,7 +677,7 @@ function dropLoot(e) {
   const n = d.boss ? 8 : clamp(Math.round(gold / 4), 1, 3);
   for (let i = 0; i < n; i++) spawnPickup('gold', e.x, e.y, { amount: Math.max(1, Math.round(gold / n)) });
   if (d.boss) {
-    spawnPickup('item', e.x, e.y, { item: makeItem(d.tier, { boss: 2, lodo: 2, rei: 3 }[d.unique] || 1) });   // Hrimgar larga um Lendário
+    spawnPickup('item', e.x, e.y, { item: d.guard && G.run ? riftLoot(G.run) : makeItem(d.tier, { boss: 2, lodo: 2, rei: 3, corv: 3, vorg: 3 }[d.unique] || 1) });   // Hrimgar e os chefes do terceiro capítulo largam um Lendário
     spawnPickup('potion', e.x, e.y); spawnPickup('potion', e.x, e.y);
   } else {
     if (Math.random() < 0.1) spawnPickup('potion', e.x, e.y);
@@ -744,7 +747,8 @@ function startSlam(e, ux, uy, dur) {
   addHazard({ x: e.x + ux * 48, y: e.y + uy * 48, r: 96, dur, dmg: e.dmg, lvl: e.lvl, owner: e, kb: 420 });
 }
 function shardRing(e, n, off) {
-  for (let i = 0; i < n; i++) fireShot(e, e.x, e.y, off + i * Math.PI * 2 / n, 250, 0.57, 'shard');
+  const kind = e.def.tide ? 'arrow' : e.def.ember ? 'fire' : 'shard';   // lascas de gelo, arpões do Almirante ou brasas
+  for (let i = 0; i < n; i++) fireShot(e, e.x, e.y, off + i * Math.PI * 2 / n, 250, 0.57, kind);
   sfxAt(e.x, e.y, 'shard');
 }
 function summon(e, n, type, lvl, msg, color) {
@@ -758,7 +762,7 @@ function summon(e, n, type, lvl, msg, color) {
   sfxAt(e.x, e.y, 'roar');
 }
 function globFan(e, n, fan, spd) {
-  for (let i = 0; i < n; i++) fireShot(e, e.x + Math.cos(e.ang) * e.r * 0.6, e.y + Math.sin(e.ang) * e.r * 0.6, e.ang + (i - (n - 1) / 2) * fan, spd, 0.6, 'glob');
+  for (let i = 0; i < n; i++) fireShot(e, e.x + Math.cos(e.ang) * e.r * 0.6, e.y + Math.sin(e.ang) * e.r * 0.6, e.ang + (i - (n - 1) / 2) * fan, spd, 0.6, e.def.ember ? 'fire' : 'glob');
   sfxAt(e.x, e.y, 'shard');
 }
 const LEAP = { wind: 0.6, air: 0.55, max: 300 };   // salto da Mãe do Lodo: aviso, tempo no ar e alcance
@@ -891,8 +895,9 @@ const AI = {
   boss(e, dt, d, ux, uy) {
     const def = e.def, p2 = e.hp < e.maxHp * 0.5;
     e.phase = p2 ? 2 : 1;
-    if (!e.sum1 && e.hp < e.maxHp * 0.66) { e.sum1 = true; summon(e, 2); }
-    if (!e.sum2 && e.hp < e.maxHp * 0.33) { e.sum2 = true; summon(e, 2); }
+    const call = () => def.brood ? summon(e, 2, def.brood, Math.max(1, e.lvl - 2), bossShort(e.type) + ' chama reforços!', def.tide ? '#6fa8a0' : '#7b5cc4') : summon(e, 2);
+    if (!e.sum1 && e.hp < e.maxHp * 0.66) { e.sum1 = true; call(); }
+    if (!e.sum2 && e.hp < e.maxHp * 0.33) { e.sum2 = true; call(); }
     bossSparks(e, dt);
     switch (e.state) {
       case 'sweepWind':
@@ -915,7 +920,9 @@ const AI = {
       case 'ashWind':
         e.t -= dt;
         if (e.t <= 0) {
-          for (let i = 0; i < 5; i++) {
+          if (def.tide) {   // Corvane: uma onda corre em linha reta até onde o herói está; saia de lado
+            for (let i = 0; i < (p2 ? 8 : 6); i++) addHazard({ x: e.x + ux * (70 + i * 62), y: e.y + uy * (70 + i * 62), r: 56, dur: 0.55 + i * 0.12, dmg: e.dmg * 0.8, lvl: e.lvl, kb: 340 });
+          } else for (let i = 0; i < 5; i++) {
             const a = rand(0, Math.PI * 2), r = i === 0 ? 0 : rand(60, 170);
             addHazard({ x: T.x + Math.cos(a) * r, y: T.y + Math.sin(a) * r, r: 60, dur: 0.9 + i * 0.13, dmg: e.dmg * 0.79, lvl: e.lvl, kb: 300, ash: true });
           }
@@ -932,7 +939,7 @@ const AI = {
           let c;
           if (d < 120) c = 'sweep';
           else {
-            const opts = ['shard']; if (d > 150) opts.push('blink'); if (p2) opts.push('ash', 'ash');
+            const opts = ['shard']; if (d > 150) opts.push('blink'); if (p2 || def.tide) opts.push('ash'); if (p2) opts.push('ash');
             c = pick(opts.filter(o => o !== e.last).concat(opts.length < 2 ? opts : []));
           }
           e.last = c;
@@ -948,8 +955,9 @@ const AI = {
 AI.brood = function (e, dt, d, ux, uy) {
   const def = e.def, p2 = e.hp < e.maxHp * 0.5;
   e.phase = p2 ? 2 : 1;
-  if (!e.sum1 && e.hp < e.maxHp * 0.7) { e.sum1 = true; summon(e, 3, def.brood, e.lvl - 2, 'A Mãe do Lodo pare filhotes!', '#93d349'); }
-  if (!e.sum2 && e.hp < e.maxHp * 0.35) { e.sum2 = true; summon(e, 3, def.brood, e.lvl - 2, 'A Mãe do Lodo pare filhotes!', '#93d349'); }
+  const call = () => summon(e, 3, def.brood, Math.max(1, e.lvl - 2), def.unique === 'lodo' ? 'A Mãe do Lodo pare filhotes!' : bossShort(e.type) + ' chama reforços!', def.ember ? '#ff9a3c' : '#93d349');
+  if (!e.sum1 && e.hp < e.maxHp * 0.7) { e.sum1 = true; call(); }
+  if (!e.sum2 && e.hp < e.maxHp * 0.35) { e.sum2 = true; call(); }
   if (e.state !== 'leap') touchHit(e, 0.7);
   switch (e.state) {
     case 'leapWind': e.t -= dt; if (e.t <= 0) { e.state = 'leap'; e.t = LEAP.air; e.jx0 = e.x; e.jy0 = e.y; } break;
@@ -958,7 +966,7 @@ AI.brood = function (e, dt, d, ux, uy) {
       const k = clamp(1 - e.t / LEAP.air, 0, 1);
       e.x = lerp(e.jx0, e.jx, k); e.y = lerp(e.jy0, e.jy, k);
       if (e.t <= 0) {
-        strike(e, 0.25); burst(e.x, e.y, 16, '#93d349', 260, 14);
+        strike(e, 0.25); burst(e.x, e.y, 16, def.ember ? '#ff9a3c' : '#93d349', 260, 14);
         if (p2) { e.ang = rand(0, 6.28); globFan(e, 8, Math.PI / 4, 230); }
         e.state = 'recover'; e.t = p2 ? 0.75 : 1.05;
       }
@@ -977,7 +985,7 @@ AI.brood = function (e, dt, d, ux, uy) {
         else {   // cai onde o herói está agora; se ele estiver longe, até onde o salto alcança
           const l = Math.min(d, LEAP.max), s = freeSpotNear(e.x + ux * l, e.y + uy * l, 70, e.cr) || { x: e.x, y: e.y };
           e.jx = s.x; e.jy = s.y; e.state = 'leapWind'; e.t = LEAP.wind;
-          addHazard({ x: s.x, y: s.y, r: 104, dur: LEAP.wind + LEAP.air, dmg: e.dmg * 1.1, lvl: e.lvl, owner: e, kb: 460, tox: true });
+          addHazard({ x: s.x, y: s.y, r: 104, dur: LEAP.wind + LEAP.air, dmg: e.dmg * 1.1, lvl: e.lvl, owner: e, kb: 460, tox: !def.ember, ash: !!def.ember });
         }
       } else if (d > e.r + T.r + 6) stepE(e, chaseDir(e, ux, uy), def.spd, dt);
   }
@@ -986,8 +994,9 @@ AI.brood = function (e, dt, d, ux, uy) {
 AI.king = function (e, dt, d, ux, uy) {
   const p2 = e.hp < e.maxHp * 0.5;
   e.phase = p2 ? 2 : 1;
-  if (!e.sum1 && e.hp < e.maxHp * 0.65) { e.sum1 = true; summon(e, 2, e.def.brood, e.lvl - 2, 'Hrimgar chama a matilha!', '#bfe9f5'); }
-  if (!e.sum2 && e.hp < e.maxHp * 0.3) { e.sum2 = true; summon(e, 3, e.def.brood, e.lvl - 2, 'Hrimgar chama a matilha!', '#bfe9f5'); }
+  const def = e.def, call = n => summon(e, n, def.brood, Math.max(1, e.lvl - 2), def.unique === 'rei' ? 'Hrimgar chama a matilha!' : bossShort(e.type) + ' chama reforços!', def.ember ? '#ff9a3c' : '#bfe9f5');
+  if (!e.sum1 && e.hp < e.maxHp * 0.65) { e.sum1 = true; call(2); }
+  if (!e.sum2 && e.hp < e.maxHp * 0.3) { e.sum2 = true; call(3); }
   if (e.cd3 == null) e.cd3 = 3;
   if (e.cd3 > 0) e.cd3 -= dt;
   if (e.pending > 0) { e.pending -= dt; if (e.pending <= 0) shardRing(e, 14, e.shOff + 0.22); }
@@ -997,7 +1006,14 @@ AI.king = function (e, dt, d, ux, uy) {
     return;
   }
   if (e.state === 'chase' && e.cd3 <= 0 && d < 400 && e.los) { e.state = 'shardWind'; e.t = 0.6; return; }   // também contra quem luta colado nele
+  const was = e.state;
   AI.ogre(e, dt, d, ux, uy);
+  if (def.erupt && was === 'slamWind' && e.state === 'recover') {   // Vorgrath: depois da machadada o chão cospe lava em volta do herói
+    for (let i = 0; i < (p2 ? 4 : 3); i++) {
+      const a = rand(0, Math.PI * 2), r = i === 0 ? 0 : rand(70, 170);
+      addHazard({ x: T.x + Math.cos(a) * r, y: T.y + Math.sin(a) * r, r: 58, dur: 0.85 + i * 0.14, dmg: e.dmg * 0.75, lvl: e.lvl, kb: 300, ash: true });
+    }
+  }
 };
 // fagulhas em volta de Morvath (também no aparelho do convidado, que só o desenha)
 function bossSparks(e, dt) {
@@ -1182,6 +1198,8 @@ function promptLabel(it) {
   if (it.kind === 'npc') return 'Falar com ' + it.name;
   if (it.kind === 'chest') return 'Abrir o baú';
   if (it.kind === 'way') return it.lit ? 'Descansar no marco de pedra' : 'Despertar o marco de pedra';
+  if (it.kind === 'rift') return 'Entrar na ' + riftName(it.rift, true) + ' (nível ' + riftRank(it.rift).lvl + ')';
+  if (it.kind === 'riftout') return 'Sair da fenda';
   return 'Abrir a porta da cripta';
 }
 function interact() {
@@ -1189,6 +1207,8 @@ function interact() {
   if (it.kind === 'npc') talkTo(it.id);
   else if (it.kind === 'chest') openChest(it);
   else if (it.kind === 'way') useWaystone(it);
+  else if (it.kind === 'rift') enterRift(it.rift);
+  else if (it.kind === 'riftout') leaveRift();
   else tryDoor(it);
 }
 /* ---------- trilha de missões ---------- */
@@ -1201,6 +1221,11 @@ function questHead() { const q = curStep(); return { name: q.name || 'Missão', 
 function questTarget() {
   const q = curStep();
   if (q.t === 'talk') { const n = NPCS.find(n => n.id === q.npc); return [n.tx, n.ty]; }
+  if (q.t === 'rift') {   // aponta para a fenda aberta mais próxima que serve à missão
+    let best = null, bd = 1e9;
+    for (const r of G.rifts) { if (r.sealed || r.rank < (q.rank || 0)) continue; const s = RIFT_SPOTS[r.spot], d = Math.hypot(s[0] - P.x / TILE, s[1] - P.y / TILE); if (d < bd) { bd = d; best = s; } }
+    return best || q.at || null;
+  }
   return q.at || null;
 }
 // Passos que o jogador já resolveu por conta própria (chefe morto, porta aberta) são pulados
@@ -1361,12 +1386,12 @@ function spendPoint(id) {
 function serialize() {
   return {
     v: 2,
-    p: { cls: P.cls, x: P.x, y: P.y, lvl: P.lvl, xp: P.xp, pts: P.pts, attr: P.attr, hp: P.hp, mp: P.mp, gold: P.gold, potions: P.potions, equip: P.equip, bag: P.bag, forgeDmg: P.forgeDmg, forgeDef: P.forgeDef, sov: P.sov },
+    p: { cls: P.cls, x: P.x, y: P.y, lvl: P.lvl, xp: P.xp, pts: P.pts, attr: P.attr, hp: P.hp, mp: P.mp, gold: P.gold, potions: P.potions, equip: P.equip, bag: P.bag, forgeDmg: P.forgeDmg, forgeDef: P.forgeDef, sov: P.sov, seal: P.seal },
     flags: G.flags, quest: G.quest, chests: G.chests, ways: G.ways, respawn: G.respawn, stats: G.stats, tomeIdx: G.tomeIdx
   };
 }
 // Mundo de uma jornada que ainda não começou (para quem entra na sala de outro jogador sem ter jornada própria)
-const freshWorld = () => ({ v: 2, flags: { key: false, door: false, ogro: false, boss: false, lodo: false, rei: false }, quest: { step: 0, n: 0 }, chests: {}, ways: {}, respawn: { x: 14.5 * TILE, y: 33.5 * TILE }, stats: { kills: 0, deaths: 0, time: 0 }, tomeIdx: 0 });
+const freshWorld = () => ({ v: 2, flags: { key: false, door: false, ogro: false, boss: false, lodo: false, rei: false, corv: false, vorg: false }, quest: { step: 0, n: 0 }, chests: {}, ways: {}, respawn: { x: 14.5 * TILE, y: 33.5 * TILE }, stats: { kills: 0, deaths: 0, time: 0 }, tomeIdx: 0 });
 function saveGame() {
   try {
     let s = serialize();
@@ -1381,7 +1406,8 @@ function saveGame() {
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 2 && s.p) return s; } catch (e) { } return null; }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
 function resetState() {
-  G.flags = { key: false, door: false, ogro: false, boss: false, lodo: false, rei: false };
+  G.flags = { key: false, door: false, ogro: false, boss: false, lodo: false, rei: false, corv: false, vorg: false };
+  resetRifts();
   G.finale = 0;
   G.quest = { step: 0, n: 0 }; G.chests = {}; G.ways = {};
   G.respawn = { x: 14.5 * TILE, y: 33.5 * TILE };
@@ -1407,7 +1433,8 @@ function applySave(s, exact) {
   buildWorld();
   const p = s.p;
   applyHero(p);
-  if (exact && !circleSolid(p.x, p.y, P.cr)) { P.x = p.x; P.y = p.y; P.hp = clamp(p.hp, 1, G.ps.maxHp); P.mp = clamp(p.mp, 0, G.ps.maxMp); }
+  // quem salvou dentro de uma fenda acorda no marco
+  if (exact && !circleSolid(p.x, p.y, P.cr) && p.x < OLD_W * TILE) { P.x = p.x; P.y = p.y; P.hp = clamp(p.hp, 1, G.ps.maxHp); P.mp = clamp(p.mp, 0, G.ps.maxMp); }
   else { P.x = G.respawn.x; P.y = G.respawn.y; P.hp = G.ps.maxHp; P.mp = G.ps.maxMp; }
   G.zone = zoneAt(P.x, P.y); G.dark = ZONES[G.zone].dark;
 }
@@ -1415,7 +1442,8 @@ function applySave(s, exact) {
 function applyHero(p) {
   newPlayer(p.cls);
   Object.assign(P, { lvl: p.lvl, xp: p.xp, pts: p.pts, attr: Object.assign({ forca: 0, vigor: 0, arcano: 0, agil: 0 }, p.attr), gold: p.gold, potions: p.potions, equip: p.equip, bag: p.bag || [], forgeDmg: p.forgeDmg || 0, forgeDef: p.forgeDef || 0,
-    sov: p.sov && ENEMIES[p.sov.type] && ENEMIES[p.sov.type].boss ? { type: p.sov.type, lvl: clamp(p.sov.lvl | 0, 1, 99) } : null });
+    sov: p.sov && ENEMIES[p.sov.type] && ENEMIES[p.sov.type].boss ? { type: p.sov.type, lvl: clamp(p.sov.lvl | 0, 1, 99) } : null,
+    seal: { n: p.seal ? clamp(p.seal.n | 0, 0, 99999) : 0, best: p.seal && p.seal.best != null ? clamp(p.seal.best | 0, -1, RIFT.ranks.length - 1) : -1 } });
   for (const k in P.equip) setItemStats(P.equip[k]);   // itens de versões antigas entram nas faixas atuais de raridade
   P.bag.forEach(setItemStats);
   G.ps = pStats(); P.hp = G.ps.maxHp; P.mp = G.ps.maxMp;
@@ -1436,14 +1464,14 @@ function update(dt) {
   G.ps = pStats();
   updatePlayer(dt);
   if (P.dead && G.riseT > 0) G.riseT -= dt;
-  if (Net.guest) Net.guestWorld(dt); else updateWorld(dt);   // no aparelho do convidado os inimigos vêm prontos do anfitrião
+  if (Net.guest) Net.guestWorld(dt); else { updateWorld(dt); updateRifts(dt); }   // no aparelho do convidado os inimigos vêm prontos do anfitrião
   updateAllies(dt);
   updateShots(dt); updateHazards(dt);
   updatePickups(dt);
   updateFx(dt);
   findNear();
   const z = zoneAt(P.x, P.y);
-  if (z !== G.zone) { G.zone = z; UI.zoneBanner(ZONES[z].name); }
+  if (z !== G.zone) { G.zone = z; UI.zoneBanner(z === 'fenda' ? riftTitle() : ZONES[z].name); }
   G.dark = lerp(G.dark, ZONES[G.zone].dark, 1 - Math.exp(-2.5 * dt));
   if (P.dead && G.deathT > 0) { G.deathT -= dt; if (G.deathT <= 0) UI.showDeath(G.deathLost); }
   if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0 && !P.dead) { saveGame(); UI.showVictory(); } }
@@ -1460,7 +1488,8 @@ function updateWorld(dt) {
   const act = [];
   for (const e of G.enemies) {
     if (e.dead) {
-      if (!e.def.unique && !e.summoned) { e.respawnT -= dt; if (e.respawnT <= 0 && heroDist(e.sx, e.sy) > 680) { e.dead = false; e.x = e.sx; e.y = e.sy; e.hp = e.maxHp; e.state = 'idle'; e.aggro = false; e.alpha = 1; } }
+      if (e.summoned || e.temp) e.gone = (e.gone || 0) + dt;   // invocados e monstros de fenda não voltam
+      else if (!e.def.unique) { e.respawnT -= dt; if (e.respawnT <= 0 && heroDist(e.sx, e.sy) > 680) { e.dead = false; e.x = e.sx; e.y = e.sy; e.hp = e.maxHp; e.state = 'idle'; e.aggro = false; e.alpha = 1; } }
       continue;
     }
     if (nearHero(e, P) || (M.on && nearHero(e, M))) { updateEnemy(e, dt); act.push(e); }
@@ -1475,5 +1504,5 @@ function updateWorld(dt) {
     if (!br.dead) { br.aggro = false; br.state = 'idle'; br.home = true; br.alpha = 1; }
     G.bossRef = null;
   }
-  if (G.enemies.length > 60) G.enemies = G.enemies.filter(e => !(e.summoned && e.dead));
+  G.enemies = G.enemies.filter(e => !(e.gone > 1.2));
 }

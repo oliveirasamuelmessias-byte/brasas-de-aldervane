@@ -16,7 +16,7 @@
    ============================================================ */
 
 const NET = {
-  proto: 2,                      // muda quando as mensagens mudam: aparelhos com versões diferentes do jogo não se misturam
+  proto: 3,                      // muda quando as mensagens mudam: aparelhos com versões diferentes do jogo não se misturam
   prefix: 'brasas-aldervane-',   // nome da sala no serviço de apresentação = prefixo + código
   peer: {},                      // opções do PeerJS (vazio = serviço público padrão)
   stateHz: 15, snapHz: 12,       // envios por segundo: herói do convidado · mundo do anfitrião
@@ -431,8 +431,8 @@ const Net = {
       if (pk.length >= 6 * 60) break;
       pk.push(p.id, p.kind === 'gold' ? 0 : p.kind === 'potion' ? 1 : 2, Math.round(p.x), Math.round(p.y), p.kind === 'item' ? Math.max(0, ITEM_MODELS.indexOf(p.item.model)) : 0, p.kind === 'item' ? p.item.rar : 0);
     }
-    const f = G.flags, fb = (f.key ? 1 : 0) | (f.door ? 2 : 0) | (f.ogro ? 4 : 0) | (f.boss ? 8 : 0) | (f.lodo ? 16 : 0) | (f.rei ? 32 : 0);
-    return ['s', ++this.seq, this.self(), es, G.quest.step, G.quest.n, fb, G.bossRef && !G.bossRef.dead ? G.bossRef.id : 0, pk];
+    const f = G.flags, fb = (f.key ? 1 : 0) | (f.door ? 2 : 0) | (f.ogro ? 4 : 0) | (f.boss ? 8 : 0) | (f.lodo ? 16 : 0) | (f.rei ? 32 : 0) | (f.corv ? 64 : 0) | (f.vorg ? 128 : 0);
+    return ['s', ++this.seq, this.self(), es, G.quest.step, G.quest.n, fb, G.bossRef && !G.bossRef.dead ? G.bossRef.id : 0, pk, riftsPack()];
   },
   replica(id, type, lvl, x, y) {
     const e = spawnEnemy(type, x, y, { lvl });
@@ -474,8 +474,9 @@ const Net = {
     const step = nint(m[4], 0, QUESTS.length - 1, G.quest.step);
     if (step !== G.quest.step) { G.quest.step = step; G.quest.n = nint(m[5], 0, 99, 0); placeNpcs(true); stepNotice(); }
     else G.quest.n = nint(m[5], 0, 99, 0);
-    const fb = nint(m[6], 0, 63, 0);
-    G.flags.key = !!(fb & 1); G.flags.ogro = !!(fb & 4); G.flags.boss = !!(fb & 8); G.flags.lodo = !!(fb & 16); G.flags.rei = !!(fb & 32);
+    const fb = nint(m[6], 0, 255, 0);
+    G.flags.key = !!(fb & 1); G.flags.ogro = !!(fb & 4); G.flags.boss = !!(fb & 8); G.flags.lodo = !!(fb & 16); G.flags.rei = !!(fb & 32); G.flags.corv = !!(fb & 64); G.flags.vorg = !!(fb & 128);
+    riftsApply(m[9]);
     if (fb & 2) openDoor();
     const br = this.reps.get(nint(m[7], 0, 1e9, 0));
     if (br && !br.dead && br !== G.bossRef) { sfxAt(br.x, br.y, 'roar'); bossWarn(br); }
@@ -506,7 +507,7 @@ const Net = {
       if (e.def.ai === 'hop') touchHit(e);
       else if (e.state === 'lunge') ramHit(e, 2, 1);
       else if (e.state === 'charge') ramHit(e, 0, 1.15, 480);
-      if (e.type === 'morvath') bossSparks(e, dt);
+      if (e.def.ai === 'boss') bossSparks(e, dt);
     }
     if (gone) G.enemies = Array.from(this.reps.values());
   },
@@ -560,6 +561,7 @@ const Net = {
           return;
         }
         case 'adv': advanceTalk(nint(a[1], 0, QUESTS.length, -1)); return;
+        case 'rin': { const r = G.rifts.find(f => f.id === nint(a[1], 1, 1e9, 0)); if (r && !r.sealed) startRun(r); return; }   // o convidado entrou numa fenda
         case 'fx': {   // Raízes ou Maldição lançadas pelo parceiro
           const kind = a[1] === 0 ? 'root' : 'curse', dur = nnum(a[2], 0, 8, 0);
           for (let i = 3; i < a.length && i < 27; i++) { const e = this.find(a[i]); if (e && !e.dead) setStatus(e, kind, dur); }
@@ -583,7 +585,7 @@ const Net = {
         }
         killXp(x, y, nnum(a[5], 0, 5000, 0), nint(a[6], 1, 99, 1));
         const u = ENEMIES[type].unique;
-        if (u === 'boss' || u === 'lodo' || u === 'rei') {
+        if (ENEMIES[type].boss && (u || ENEMIES[type].guard)) {   // chefe da trilha ou guardião de fenda: o que ele chamou some com ele
           for (const s of this.reps.values()) if (s.summoned && !s.dead) { s.dead = true; s.keepT = 1; puff(s.x, s.y, 8, '#6b6480'); }
           G.hazards = []; G.shots = G.shots.filter(s => !s.enemy);
           G.slow = 1.8; G.shake = 16;
@@ -622,6 +624,7 @@ const Net = {
         return;
       }
       case 'wipe': G.shots = []; G.hazards = []; G.riseT = 0; UI.toast('Os dois caíram. Os inimigos se recompõem.', 'warn'); return;
+      case 'rs': if (inRift(P)) { riftPrize(nint(a[1], 0, RIFT.ranks.length - 1, 0), !!a[2]); G.hazards = []; G.shots = G.shots.filter(s => !s.enemy); saveGame(); } return;   // fenda selada: o prêmio é de quem estava lá dentro
       case 'ms': this.missionTally(nint(a[1], 0, 999, 0), nint(a[2], 0, 999, 0), nint(a[3], 0, 200, 0)); return;
       case 'bs': if (typeof a[1] === 'string') this.bossTally(a[1].slice(0, 40), nint(a[2], 0, 100, 50), nint(a[3], 0, 400, 0)); return;
     }

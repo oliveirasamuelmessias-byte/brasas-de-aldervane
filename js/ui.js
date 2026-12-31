@@ -441,6 +441,7 @@ const UI = {
       '<h4>Atributos' + (P.pts > 0 ? ' <em class="pts">' + P.pts + ' ponto' + (P.pts > 1 ? 's' : '') + ' para gastar</em>' : '') + '</h4><ul class="attrs">' + attrs + '</ul>' +
       '<ul class="stats">' + stats + '</ul><h4>Técnicas</h4><ul class="skills">' + skills + '</ul>' +
       (c.passive ? '<h4>Dom da classe</h4><p class="passive"><b>' + c.passive[0] + '.</b> ' + c.passive[1] + (P.cls === 'necromante' && P.pactCd > 0 ? ' <em>Pronto em ' + Math.ceil(P.pactCd) + ' s.</em>' : '') + '</p>' +
+        '<p class="passive"><b>Selador de fendas.</b> ' + (P.seal.n ? 'Grau ' + RIFT.ranks[P.seal.best].id + ' · ' + P.seal.n + (P.seal.n > 1 ? ' fendas seladas' : ' fenda selada') + '.' : 'Nenhuma fenda selada ainda. As fendas aparecem a partir do nível 2.') + '</p>' +
         (P.cls === 'necromante' ? '<p class="passive"><b>Sombra de chefe.</b> ' + (P.sov ? bossShort(P.sov.type) + ', nível ' + P.sov.lvl + '.' + (P.sovCd > 0 ? ' <em>Pronta em ' + Math.ceil(P.sovCd) + ' s.</em>' : ' <em>Pronta: tecla T.</em>') : 'Nenhuma ainda. Cada chefe que você abate tem 1 chance em 10 de deixar a sombra.') + '</p>' : '') : '') + '</div><div>' +
       '<h4>Equipado</h4><ul class="items">' + equip + '</ul><h4>Bolsa <small>' + P.bag.length + ' / ' + BAG_SIZE + '</small></h4><ul class="items">' + bag + '</ul>' +
       '<p class="hint">Épico vale mais que Raro, e Raro vale mais que Comum. O número de Poder resume a força de cada item; as setas comparam com o que está equipado.</p></div></div>';

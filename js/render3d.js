@@ -727,6 +727,14 @@ function buildDynamics() {
   // rastros dos golpes do parceiro (jogo em dupla)
   slash2 = new THREE.Mesh(slash.geometry, decalMat('#c8fff4', 0.6)); slash2.visible = false; scene.add(slash2);
   spinRing2 = new THREE.Mesh(spinRing.geometry, decalMat('#c8fff4', 0.55)); spinRing2.visible = false; scene.add(spinRing2);
+  pools.portal = new Pool(() => {   // portal de fenda: aro em pé, miolo translúcido e um cristal no centro
+    const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: '#ffffff' }), mat2 = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.08, 6, 22), mat), disc = new THREE.Mesh(new THREE.CircleGeometry(0.58, 7), mat2), core = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), mat);
+    const up = new THREE.Group(); up.add(ring, disc, core); up.position.y = 1.08; up.scale.set(1, 1.4, 1); g.add(up);
+    const base = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.8, 20).rotateX(-Math.PI / 2), mat2); base.position.y = 0.04; g.add(base);
+    g.userData = { mat, mat2, ring, core, disc };
+    return g;
+  });
   pools.eslash = new Pool(() => new THREE.Mesh(new THREE.RingGeometry(0.62, 1, 18, 1, -1, 2).rotateX(-Math.PI / 2), decalMat('#ffc2d2', 0.6)));
 }
 
@@ -927,6 +935,22 @@ function syncAllies(dt, t) {
   for (const [a, f] of allyFigs) if (f.seen !== frameN) { dropFig(f); allyFigs.delete(a); }
 }
 
+/* ---------- portais das fendas (no mundo e dentro das masmorras) ---------- */
+function syncPortals(t) {
+  const pool = pools.portal; pool.begin();
+  if (G.state !== 'title') for (const it of G.inter) {
+    if (it.kind !== 'rift' && it.kind !== 'riftout') continue;
+    const g = pool.next(), u = g.userData, pulse = 1 + Math.sin(t * 3 + it.x) * 0.05;
+    g.position.set(it.x * U, 0, it.y * U);
+    u.mat.color.set(it.color); u.mat2.color.set(it.color);
+    u.disc.rotation.z = t * 1.8; u.core.rotation.y = t * 3; u.core.position.y = Math.sin(t * 2.4 + it.x) * 0.12; u.ring.scale.set(pulse, pulse, 1);
+    if (dist(it.x, it.y, P.x, P.y) > 620) continue;
+    if (G.near !== it) tagAt(it, it.kind === 'rift' ? 'Fenda ' + riftRank(it.rift).id + (it.rift.red ? ' instável' : '') + ' · ' + riftClock(it.rift.t) : 'Saída da fenda', it.kind === 'rift' && it.rift.red ? 'danger' : 'npc', it.x, it.y, 2.45);
+    if (Math.random() < 0.25) part({ k: 'spark', x: it.x + rand(-16, 16), y: it.y + rand(-6, 6), z: rand(8, 70), vx: 0, vy: 0, vz: rand(20, 50), g: 0, life: 0.8, max: 0.8, size: 3.2, color: it.color });
+  }
+  pool.end();
+}
+
 /* ---------- avisos de ataque ---------- */
 function syncTelegraphs() {
   const s21 = pools['sector2.1'], s38 = pools['sector3.8'], band = pools.band, disc = pools.disc, es = pools.eslash, hm = objs.hazMats;
@@ -982,7 +1006,7 @@ function syncObjects(dt, t) {
   if (tf) { b.position.set(tf.npc.tx + 0.5, tf.def.h * FIG_S + 0.78 + Math.sin(t * 3) * 0.08, tf.npc.ty + 0.5); b.rotation.y = t * 2; }
   const n = G.near;
   marker.visible = !!n && G.state === 'play';
-  if (marker.visible) { marker.position.set(n.x * U, (n.kind === 'npc' ? 1.85 : n.kind === 'way' ? 2.45 : 1.15) + Math.sin(t * 5) * 0.08, n.y * U); marker.rotation.y = t * 3; }
+  if (marker.visible) { marker.position.set(n.x * U, (n.kind === 'npc' ? 1.85 : n.kind === 'way' || n.kind === 'rift' || n.kind === 'riftout' ? 2.45 : 1.15) + Math.sin(t * 5) * 0.08, n.y * U); marker.rotation.y = t * 3; }
   if (water) water.position.y = -0.16 + Math.sin(t * 1.3) * 0.015;
   if (objs.flames) {
     objs.torchPos.forEach((p, i) => { const s = 1 + Math.sin(t * 13 + i * 2.7) * 0.2; _p.copy(p); _p.y += s * 0.04; _s.set(s * 0.9, s * 1.5, s * 0.9); _q.identity(); objs.flames.setMatrixAt(i, _m.compose(_p, _q, _s)); });
@@ -1206,6 +1230,7 @@ function frame(dt) {
   syncAllies(dt, t);
   syncTelegraphs();
   syncObjects(dt, t);
+  syncPortals(t);
   syncShots(t);
   syncParts();
   placeCamera(dt, title);
