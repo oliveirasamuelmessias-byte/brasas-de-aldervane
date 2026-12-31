@@ -763,7 +763,8 @@ function animEnemy(e, f, dt, t) {
       break;
   }
   tl.rotation.y = twist;
-  const fl = e.flash > 0 ? 0.75 : 0; f.mat.emissive.setRGB(fl, fl, fl);
+  const fl = e.flash > 0 ? 0.75 : 0, fu = e.fury ? 0.3 + Math.sin(t * 9) * 0.14 : 0;   // chefe em fúria pulsa em vermelho
+  f.mat.emissive.setRGB(Math.max(fl, fu), fl, fl);
   const a = e.alpha * (f.def.alpha || 1);
   f.mat.transparent = a < 0.99; f.mat.opacity = a; f.mat.depthWrite = a > 0.5;
   if (f.glow) f.glow.visible = e.alpha > 0.3;
@@ -799,7 +800,7 @@ function syncAllies(dt, t) {
     let f = allyFigs.get(a);
     if (!f) {
       f = makeFig(ENEMY_FIG[a.type], { bar: true }); f.face = a.ang; f.barFg.material = barAlly;
-      if (a.kind === 'shade') { f.mat.color.set('#7a5cc0'); f.mat.transparent = true; f.mat.opacity = 0.72; f.mat.emissive.set('#2a0f55'); }
+      if (a.kind !== 'wolf') { f.mat.color.set('#7a5cc0'); f.mat.transparent = true; f.mat.opacity = 0.72; f.mat.emissive.set('#2a0f55'); }
       else { f.mat.color.set('#c8ffd0'); f.mat.emissive.set('#0c3a1c'); }
       allyFigs.set(a, f); scene.add(f.root);
     }
@@ -808,10 +809,10 @@ function syncAllies(dt, t) {
     f.root.position.set(a.x * U, 0, a.y * U);
     f.face = angTo(f.face, a.ang, 1 - Math.exp(-14 * dt)); f.root.rotation.y = Math.PI / 2 - f.face;
     tl.rotation.set(a.strikeT > 0 ? 0.32 * a.strikeT / 0.2 : 0, 0, 0);
-    tl.position.set(0, hover + (a.moving ? bob * 0.08 : 0) + (a.kind === 'shade' ? 0.05 + Math.sin(t * 3 + a.x) * 0.04 : 0), 0);
+    tl.position.set(0, hover + (a.moving ? bob * 0.08 : 0) + (a.kind !== 'wolf' ? 0.05 + Math.sin(t * 3 + a.x) * 0.04 : 0), 0);
     const k = Math.min(1, a.t * 5); tl.scale.setScalar(0.2 + 0.8 * k);   // ergue-se do chão
     const fr = clamp(a.hp / a.maxHp, 0.03, 1); f.barFg.scale.set(0.86 * fr, 0.07, 1); f.barFg.center.x = 0.5 / fr;
-    if (dist(a.x, a.y, P.x, P.y) < 560) tagAt(a, a.kind === 'shade' ? 'Sombra' : 'Lobo aliado', 'npc', a.x, a.y, (figH(f) + 0.52) * FIG_S);
+    if (dist(a.x, a.y, P.x, P.y) < 560) tagAt(a, a.kind === 'sov' ? 'Sombra de ' + ENEMIES[a.type].name.split(',')[0] : a.kind === 'shade' ? 'Sombra' : 'Lobo aliado', 'npc', a.x, a.y, (figH(f) + 0.52) * FIG_S);
   };
   if (G.state !== 'title') { for (const a of G.allies) draw(a); if (M.on) for (const a of M.allies) draw(a); }
   for (const [a, f] of allyFigs) if (f.seen !== frameN) { dropFig(f); allyFigs.delete(a); }

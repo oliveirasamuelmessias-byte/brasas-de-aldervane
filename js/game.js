@@ -67,7 +67,8 @@ function newPlayer(cls) {
     dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0, chargeHit: null, inv: 0, hurtT: 0,
     cd1: 0, cd2: 0, potCd: 0, spinT: 0, spinHit: null, novaT: 0,
     walkT: 0, moving: false, dead: false, kbx: 0, kby: 0, stDelay: 0, combatT: 0,
-    rageT: 0, hideT: 0, ambush: 0, pactCd: 0   // Fúria · Sumiço · golpe crítico garantido ao sair do Sumiço · recarga do Pacto das Sombras
+    rageT: 0, hideT: 0, ambush: 0, pactCd: 0,  // Fúria · Sumiço · golpe crítico garantido ao sair do Sumiço · recarga do Pacto das Sombras
+    sov: null, sovCd: 0                         // sombra de chefe presa pelo Necromante { type, lvl } · recarga para chamá-la
   });
   G.allies = [];
   G.ps = pStats();
@@ -394,6 +395,28 @@ function pact(type, lvl, x, y, maxHp, summoned) {
   floatText(x, y, 'Sombra erguida', 'xp', 70);
   Sfx.play('quest'); Net.act('wf');
 }
+// Sombra de chefe: 1 chance em 10 a cada chefe que o Necromante abate. A sombra presa fica com ele (vai no salvamento); só a mais forte é guardada.
+const bossShort = type => ENEMIES[type].name.split(',')[0];
+function bindBoss(type, lvl) {
+  const d = ENEMIES[type];
+  if (P.cls !== 'necromante' || P.dead || !d || !d.boss || Math.random() >= SOV.chance) return;
+  if (P.sov && P.sov.lvl > lvl) { UI.toast('A sombra de ' + bossShort(type) + ' quis se erguer, mas a de ' + bossShort(P.sov.type) + ' é mais forte e segue com você.'); return; }
+  P.sov = { type, lvl }; P.sovCd = 0;
+  UI.toast('A sombra de ' + bossShort(type) + ' agora obedece a você! Chame-a com T ou pelo botão da coroa.', 'gold');
+  sparkle(P.x, P.y, 26, '#c47bff'); ringFx(P.x, P.y, 90, '#c47bff'); Sfx.play('quest');
+  saveGame();
+}
+function trySov() {
+  if (P.cls !== 'necromante' || !P.sov || P.dead) return false;
+  if (P.sovCd > 0) { if (G.time - (G.sovWarn || -9) > 1.5) { G.sovWarn = G.time; UI.toast('A sombra de chefe volta em ' + Math.ceil(P.sovCd) + ' s.'); } return false; }
+  const d = ENEMIES[P.sov.type], st = enemyStats(P.sov.type, P.sov.lvl);
+  P.sovCd = SOV.cd; P.castT = 0.25;
+  addAlly({ kind: 'sov', type: P.sov.type, x: P.x + Math.cos(P.aim) * 46, y: P.y + Math.sin(P.aim) * 46, r: Math.min(d.r, 22), hp: Math.ceil(st.hp * SOV.hp), dmg: Math.max(1, Math.round(st.dmg * SOV.dmg)),
+    life: SOV.life, rate: 0.8, spd: Math.max(170, d.spd + 70), color: '#c47bff' });
+  floatText(P.x, P.y, 'Sombra de ' + bossShort(P.sov.type), 'xp', 80);
+  Sfx.play('roar'); G.shake = Math.max(G.shake, 6); Net.act('wf');
+  return true;
+}
 
 function tryPotion() {
   if (P.potCd > 0) return false;
@@ -410,7 +433,7 @@ function tryPotion() {
 
 function updatePlayer(dt) {
   const ps = G.ps;
-  for (const k of ['atkCd', 'atkAnim', 'comboT', 'castT', 'dashCd', 'inv', 'hurtT', 'cd1', 'cd2', 'potCd', 'stDelay', 'combatT', 'novaT', 'rageT', 'hideT', 'ambush', 'pactCd']) if (P[k] > 0) P[k] -= dt;
+  for (const k of ['atkCd', 'atkAnim', 'comboT', 'castT', 'dashCd', 'inv', 'hurtT', 'cd1', 'cd2', 'potCd', 'stDelay', 'combatT', 'novaT', 'rageT', 'hideT', 'ambush', 'pactCd', 'sovCd']) if (P[k] > 0) P[k] -= dt;
   if (P.dead) return;
   const idle = G.state !== 'play';   // em dupla o mundo segue com painel ou diálogo aberto: o herói só fica parado
   const mx = idle ? 0 : Input.mx, my = idle ? 0 : Input.my, ml = Math.hypot(mx, my);
@@ -441,6 +464,7 @@ function updatePlayer(dt) {
     if (Input.buf.s1 > 0 && trySkill(1)) Input.buf.s1 = 0;
     if (Input.buf.s2 > 0 && trySkill(2)) Input.buf.s2 = 0;
     if (Input.take('potion')) tryPotion();
+    if (Input.take('sov')) trySov();
     if (Input.take('interact')) interact();
     if (Input.attack) tryAttack();
   }
@@ -524,7 +548,7 @@ function resetEnemies() {
   for (const e of G.enemies) {
     if (e.dead && e.def.unique) continue;
     e.dead = false; e.x = e.sx; e.y = e.sy; e.hp = e.maxHp; e.aggro = false; e.state = 'idle';
-    e.alpha = 1; e.kbx = e.kby = 0; e.sum1 = e.sum2 = false; e.pending = 0; e.home = false; e.dmgBy = null;
+    e.alpha = 1; e.kbx = e.kby = 0; e.sum1 = e.sum2 = false; e.pending = 0; e.home = false; e.dmgBy = null; e.fury = false;
   }
   G.bossRef = null;
 }
@@ -610,6 +634,7 @@ function killEnemy(e, by, ally) {
   killXp(e.x, e.y, base, e.lvl);
   if (!e.summoned) dropLoot(e);
   if (mine && !ally) pact(e.type, e.lvl, e.x, e.y, e.maxHp, e.summoned);
+  if (mine) bindBoss(e.type, e.lvl);
   const q = curStep();
   if (q.t === 'kill' && !e.summoned && q.kinds.includes(e.type)) {
     G.quest.n++; G.qk[mine ? 0 : 1]++;
@@ -688,6 +713,7 @@ function pickTarget(e) {
 }
 function chaseDir(e, ux, uy) { return e.los ? { x: ux, y: uy } : (flowDir(e) || { x: 0, y: 0 }); }
 function stepE(e, dir, spd, dt) {
+  if (e.fury) spd *= BOSS_FURY.spd;
   moveBody(e, dir.x * spd * dt, dir.y * spd * dt);
   e.walk += dt * spd * 0.085;
 }
@@ -982,7 +1008,7 @@ function wander(e, dt) {
   if (e.home) {   // voltando para casa depois de perder o herói de vista
     const dx = e.sx - e.x, dy = e.sy - e.y, l = Math.hypot(dx, dy);
     e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.25 * dt);
-    if (l < 14 || heroDist(e.x, e.y) > 620) { e.x = e.sx; e.y = e.sy; e.home = false; e.hp = e.maxHp; e.dmgBy = null; }
+    if (l < 14 || heroDist(e.x, e.y) > 620) { e.x = e.sx; e.y = e.sy; e.home = false; e.hp = e.maxHp; e.dmgBy = null; e.fury = false; }
     else stepE(e, { x: dx / l, y: dy / l }, e.def.spd, dt);
     return;
   }
@@ -1020,7 +1046,20 @@ function updateEnemy(e, dt) {
   }
   if (!def.boss && !e.summoned && dist(e.x, e.y, e.sx, e.sy) > 760) { e.aggro = false; e.state = 'idle'; e.home = true; e.alpha = 1; return; }
   if (def.boss && d > 900) { e.aggro = false; e.state = 'idle'; e.home = true; e.alpha = 1; if (G.bossRef === e) G.bossRef = null; return; }
+  if (def.boss) bossFury(e, dt);
   AI[def.ai](e, dt, d, dx / d, dy / d);
+}
+// Fúria final: com pouca vida o chefe ataca com menos intervalo e anda mais depressa
+function bossFury(e, dt) {
+  if (!e.fury && e.hp < e.maxHp * BOSS_FURY.at) {
+    e.fury = true;
+    sayAll(bossShort(e.type) + ' entra em fúria!', 'warn');
+    sfxAt(e.x, e.y, 'roar'); shakeAt(e.x, e.y, 10); ringFx(e.x, e.y, 130, '#ff5c5c');
+  }
+  if (!e.fury) return;
+  const k = (BOSS_FURY.haste - 1) * dt;
+  if (e.cd > 0) e.cd -= k; if (e.cd2 > 0) e.cd2 -= k; if (e.cd3 > 0) e.cd3 -= k;
+  if (e.state === 'recover') e.t -= k;
 }
 
 /* ---------- projéteis, perigos no chão e itens caídos ---------- */
@@ -1322,7 +1361,7 @@ function spendPoint(id) {
 function serialize() {
   return {
     v: 2,
-    p: { cls: P.cls, x: P.x, y: P.y, lvl: P.lvl, xp: P.xp, pts: P.pts, attr: P.attr, hp: P.hp, mp: P.mp, gold: P.gold, potions: P.potions, equip: P.equip, bag: P.bag, forgeDmg: P.forgeDmg, forgeDef: P.forgeDef },
+    p: { cls: P.cls, x: P.x, y: P.y, lvl: P.lvl, xp: P.xp, pts: P.pts, attr: P.attr, hp: P.hp, mp: P.mp, gold: P.gold, potions: P.potions, equip: P.equip, bag: P.bag, forgeDmg: P.forgeDmg, forgeDef: P.forgeDef, sov: P.sov },
     flags: G.flags, quest: G.quest, chests: G.chests, ways: G.ways, respawn: G.respawn, stats: G.stats, tomeIdx: G.tomeIdx
   };
 }
@@ -1375,7 +1414,8 @@ function applySave(s, exact) {
 // Herói salvo: nível, atributos, ouro e equipamento (sem posição)
 function applyHero(p) {
   newPlayer(p.cls);
-  Object.assign(P, { lvl: p.lvl, xp: p.xp, pts: p.pts, attr: Object.assign({ forca: 0, vigor: 0, arcano: 0, agil: 0 }, p.attr), gold: p.gold, potions: p.potions, equip: p.equip, bag: p.bag || [], forgeDmg: p.forgeDmg || 0, forgeDef: p.forgeDef || 0 });
+  Object.assign(P, { lvl: p.lvl, xp: p.xp, pts: p.pts, attr: Object.assign({ forca: 0, vigor: 0, arcano: 0, agil: 0 }, p.attr), gold: p.gold, potions: p.potions, equip: p.equip, bag: p.bag || [], forgeDmg: p.forgeDmg || 0, forgeDef: p.forgeDef || 0,
+    sov: p.sov && ENEMIES[p.sov.type] && ENEMIES[p.sov.type].boss ? { type: p.sov.type, lvl: clamp(p.sov.lvl | 0, 1, 99) } : null });
   for (const k in P.equip) setItemStats(P.equip[k]);   // itens de versões antigas entram nas faixas atuais de raridade
   P.bag.forEach(setItemStats);
   G.ps = pStats(); P.hp = G.ps.maxHp; P.mp = G.ps.maxMp;

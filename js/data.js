@@ -100,7 +100,7 @@ const CLASSES = {
   necromante: {
     name: 'Necromante', model: 'Necromante', attack: 'shade', s1: 'drain', s2: 'curse',
     hp: 85, mp: 70, dmg: 8.5, def: 0, crit: 5, spd: 185, mpRegen: 4.5, meta: [2, 4, 5],
-    passive: ['Pacto das Sombras', 'Ao abater um inimigo comum, ergue a sombra dele para lutar por 12 s. Uma por vez, a cada 30 s. Não ergue chefes nem inimigos mais de dois níveis acima do seu.'],
+    passive: ['Pacto das Sombras', 'Ao abater um inimigo comum, ergue a sombra dele para lutar por 12 s. Uma por vez, a cada 30 s. Não ergue inimigos mais de dois níveis acima do seu. Ao abater um chefe, tem 1 chance em 10 de prender a sombra dele para sempre: ela luta ao seu lado por 20 s sempre que chamada (tecla T), a cada 75 s.'],
     desc: 'Cajado de caveira. Suga vida e ergue a sombra de quem abate.'
   }
 };
@@ -130,6 +130,11 @@ const SHOT_ATK = {
 };
 // Pacto das Sombras (Necromante): a sombra tem parte da vida e do dano de quem caiu
 const PACT = { hp: 0.4, dmg: 0.45, life: 12, cd: 30, gap: 2 };
+// Sombra de chefe do Necromante: 1 chance em 10 de prender a sombra do chefe que ele abate. Fica guardada para sempre e é chamada pelo jogador.
+// hp e dmg: fração da vida e do dano do chefe · life: segundos em campo · cd: recarga depois de chamada
+const SOV = { chance: 0.1, hp: 0.3, dmg: 0.5, life: 20, cd: 75 };
+// Fúria final dos chefes: abaixo de 'at' da vida, os ataques voltam 'haste' vezes mais rápido e o passo fica 'spd' vezes maior
+const BOSS_FURY = { at: 0.25, haste: 1.5, spd: 1.15 };
 const SKILL_UNLOCK = { s1: 2, s2: 4 };
 
 /* ---------- inimigos ----------
@@ -146,18 +151,18 @@ const ENEMIES = {
   arqueiro:  { name: 'Arqueiro Sombrio',   lvl: 4, hp: 38,  dmg: 13, spd: 92,  r: 12, xp: 24,  gold: [4, 10],    aggro: 340, ai: 'ranged', tier: 2, light: true },
   esqueleto: { name: 'Cavaleiro Caído',    lvl: 4, hp: 72,  dmg: 16, spd: 98,  r: 13, xp: 28,  gold: [5, 12],    aggro: 280, ai: 'melee',  tier: 2, reach: 52, windup: 0.5 },
   aparicao:  { name: 'Aparição',           lvl: 6, hp: 54,  dmg: 18, spd: 128, r: 13, xp: 34,  gold: [6, 14],    aggro: 320, ai: 'blink',  tier: 3, light: true, reach: 48, windup: 0.34 },
-  ogro:      { name: 'Grumak, o Carcereiro', lvl: 5, hp: 440, dmg: 26, spd: 78, r: 27, xp: 160, gold: [60, 80],  aggro: 340, ai: 'ogre',   tier: 2, boss: true, unique: 'ogro' },
-  morvath:   { name: 'Morvath, o Barão Sem Túmulo', lvl: 7, hp: 950, dmg: 28, spd: 92, r: 24, xp: 400, gold: [150, 200], aggro: 400, ai: 'boss', tier: 3, boss: true, unique: 'boss', finale: 1 },
+  ogro:      { name: 'Grumak, o Carcereiro', lvl: 5, hp: 560, dmg: 28, spd: 78, r: 27, xp: 160, gold: [60, 80],  aggro: 340, ai: 'ogre',   tier: 2, boss: true, unique: 'ogro' },
+  morvath:   { name: 'Morvath, o Barão Sem Túmulo', lvl: 7, hp: 1250, dmg: 31, spd: 92, r: 24, xp: 400, gold: [150, 200], aggro: 400, ai: 'boss', tier: 3, boss: true, unique: 'boss', finale: 1 },
   // Segundo capítulo: Pântano das Brumas
   // burst: estoura ao morrer · shot/volley/fan/shotSpd: o que o atirador dispara (por padrão, uma flecha)
   lodo:      { name: 'Gosma do Lodo',      lvl: 6, hp: 70,  dmg: 17, spd: 100, r: 14, xp: 36,  gold: [6, 13],    aggro: 240, ai: 'hop',    tier: 3, light: true, burst: true },
   bruxa:     { name: 'Bruxa do Brejo',     lvl: 7, hp: 58,  dmg: 19, spd: 94,  r: 12, xp: 44,  gold: [8, 16],    aggro: 350, ai: 'ranged', tier: 3, light: true, shot: 'glob', volley: 3, fan: 0.3, shotSpd: 290 },
-  maelodo:   { name: 'Mãe do Lodo',        lvl: 8, hp: 1100, dmg: 27, spd: 70, r: 34, xp: 480, gold: [130, 170], aggro: 380, ai: 'brood',  tier: 3, boss: true, unique: 'lodo', brood: 'lodo' },
+  maelodo:   { name: 'Mãe do Lodo',        lvl: 8, hp: 1450, dmg: 30, spd: 70, r: 34, xp: 480, gold: [130, 170], aggro: 380, ai: 'brood',  tier: 3, boss: true, unique: 'lodo', brood: 'lodo' },
   // Segundo capítulo: Serra do Vigia
   lobon:     { name: 'Lobo das Neves',     lvl: 8, hp: 80,  dmg: 21, spd: 165, r: 13, xp: 48,  gold: [8, 16],    aggro: 260, ai: 'lunge',  tier: 3, light: true },
   xama:      { name: 'Xamã da Serra',      lvl: 9, hp: 70,  dmg: 22, spd: 100, r: 12, xp: 54,  gold: [10, 18],   aggro: 350, ai: 'ranged', tier: 3, light: true, shot: 'shard', volley: 2, fan: 0.16, shotSpd: 400 },
   troll:     { name: 'Troll da Neve',      lvl: 9, hp: 280, dmg: 27, spd: 80,  r: 23, xp: 120, gold: [16, 28],   aggro: 320, ai: 'ogre',   tier: 3 },
-  hrim:      { name: 'Hrimgar, o Rei da Serra', lvl: 10, hp: 1500, dmg: 31, spd: 86, r: 28, xp: 700, gold: [220, 280], aggro: 340, ai: 'king', tier: 3, boss: true, unique: 'rei', brood: 'lobon', finale: 2 }
+  hrim:      { name: 'Hrimgar, o Rei da Serra', lvl: 10, hp: 2000, dmg: 34, spd: 86, r: 28, xp: 700, gold: [220, 280], aggro: 340, ai: 'king', tier: 3, boss: true, unique: 'rei', brood: 'lobon', finale: 2 }
 };
 // Quanto cada nível acima (ou abaixo) do nível da tabela muda o bicho
 const ENEMY_STEP = { hp: 0.15, dmg: 0.08, xp: 0.12 };

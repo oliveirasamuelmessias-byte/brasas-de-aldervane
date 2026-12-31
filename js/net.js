@@ -350,7 +350,7 @@ const Net = {
   self() {
     const f = (P.dead ? 1 : 0) | (G.state !== 'play' ? 2 : 0) | (P.moving ? 4 : 0) | (P.inv > 0 && !P.dead ? 8 : 0) | (P.bag.length >= BAG_SIZE ? 16 : 0) | (P.potions >= POTION_MAX ? 32 : 0) | (P.hideT > 0 && !P.dead ? 64 : 0);
     const al = [];   // aliados deste herói (lobo, sombra): o parceiro só desenha
-    for (const a of G.allies) al.push(E_TYPES.indexOf(a.type), Math.round(a.x), Math.round(a.y), Math.round(clamp(a.hp / a.maxHp, 0, 1) * 100), Math.round(a.ang * 100), (a.kind === 'shade' ? 1 : 0) | (a.moving ? 2 : 0) | (a.strikeT > 0 ? 4 : 0));
+    for (const a of G.allies) al.push(E_TYPES.indexOf(a.type), Math.round(a.x), Math.round(a.y), Math.round(clamp(a.hp / a.maxHp, 0, 1) * 100), Math.round(a.ang * 100), (a.kind === 'wolf' ? 0 : 1) | (a.moving ? 2 : 0) | (a.strikeT > 0 ? 4 : 0) | (a.kind === 'sov' ? 8 : 0));
     return [Math.round(P.x), Math.round(P.y), +P.aim.toFixed(2), Math.ceil(P.hp), G.ps.maxHp, P.lvl, f, Math.round(this.score.dmg), this.score.kills, this.score.falls, al, this.score.stars];
   },
   mateState(a, i) {
@@ -369,7 +369,7 @@ const Net = {
       const o = old && old.type === type ? old : { type, x, y, walk: 0, t: 0, strikeT: 0, maxHp: 1 };
       o.nx = x; o.ny = y; if (dist(o.x, o.y, x, y) > 200) { o.x = x; o.y = y; }
       o.hp = nnum(al[k + 3], 0, 100, 100) / 100; o.ang = nnum(al[k + 4], -1e4, 1e4, 0) / 100;
-      const b = nint(al[k + 5], 0, 7, 0); o.kind = b & 1 ? 'shade' : 'wolf'; o.moving = !!(b & 2); if (b & 4 && o.strikeT <= 0) o.strikeT = 0.2;
+      const b = nint(al[k + 5], 0, 15, 0); o.kind = b & 8 ? 'sov' : b & 1 ? 'shade' : 'wolf'; o.moving = !!(b & 2); if (b & 4 && o.strikeT <= 0) o.strikeT = 0.2;
       list.push(o);
     }
     M.allies = list;
@@ -422,7 +422,7 @@ const Net = {
     const es = [];
     for (const e of G.act || []) {
       if (e.dead || es.length >= 11 * 48) continue;
-      const bits = (e.aggro ? 1 : 0) | (e.tgt === M ? 2 : 0) | (e.summoned ? 4 : 0) | (e.dizzy > 0 ? 8 : 0) | (e.phase === 2 ? 16 : 0) | (Math.round(clamp(e.alpha, 0, 1) * 7) << 5) | (e.rootT > 0 ? 256 : 0) | (e.curseT > 0 ? 512 : 0);
+      const bits = (e.aggro ? 1 : 0) | (e.tgt === M ? 2 : 0) | (e.summoned ? 4 : 0) | (e.dizzy > 0 ? 8 : 0) | (e.phase === 2 ? 16 : 0) | (Math.round(clamp(e.alpha, 0, 1) * 7) << 5) | (e.rootT > 0 ? 256 : 0) | (e.curseT > 0 ? 512 : 0) | (e.fury ? 1024 : 0);
       es.push(e.id, E_TYPES.indexOf(e.type), e.lvl, Math.round(e.x), Math.round(e.y), Math.max(1, Math.ceil(e.hp)), e.maxHp, Math.max(0, E_STATES.indexOf(e.state)),
         Math.round(clamp(e.t || 0, -9, 9) * 100), Math.round((e.ang || 0) * 100), bits);
     }
@@ -463,9 +463,9 @@ const Net = {
       if (st !== e.state) { e.state = st; e.hitMe = false; }
       e.t = nnum(a[i + 8], -900, 900, 0) / 100;
       if (e.strikeT <= 0) e.ang = nnum(a[i + 9], -1e5, 1e5, 0) / 100;
-      const b = nint(a[i + 10], 0, 1023, 0);
+      const b = nint(a[i + 10], 0, 2047, 0);
       e.aggro = !!(b & 1); e.tgt = b & 2 ? P : M; e.summoned = !!(b & 4); e.dizzy = b & 8 ? 0.3 : 0; e.phase = b & 16 ? 2 : 1; e.alpha = ((b >> 5) & 7) / 7;
-      e.rootT = b & 256 ? 0.3 : 0; e.curseT = b & 512 ? 0.3 : 0;
+      e.rootT = b & 256 ? 0.3 : 0; e.curseT = b & 512 ? 0.3 : 0; e.fury = !!(b & 1024);
     }
     // quem saiu do retrato foi para longe ou voltou ao seu canto. Espera meio segundo antes de tirar da tela:
     // se foi abatido, a notícia do abate pode chegar logo depois do retrato, e a queda precisa aparecer.
@@ -579,6 +579,7 @@ const Net = {
           G.stats.kills++; this.score.kills++;
           const lvl = nint(a[6], 1, 99, 1);
           if (!(e && e.allyHit)) pact(type, lvl, x, y, e ? e.maxHp : enemyStats(type, lvl).hp, e ? e.summoned : false);
+          bindBoss(type, lvl);
         }
         killXp(x, y, nnum(a[5], 0, 5000, 0), nint(a[6], 1, 99, 1));
         const u = ENEMIES[type].unique;

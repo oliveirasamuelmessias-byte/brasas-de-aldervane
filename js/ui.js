@@ -12,7 +12,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const MOVE_KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
 const Input = {
   mx: 0, my: 0, attack: false,
-  buf: { dash: 0, s1: 0, s2: 0, potion: 0, interact: 0, attack: 0 },
+  buf: { dash: 0, s1: 0, s2: 0, potion: 0, interact: 0, attack: 0, sov: 0 },
   mode: 'keys',            // 'mouse': mira no cursor · 'keys': mira automática (teclado e toque)
   sx: 0, sy: 0, keys: new Set(), mouseDown: false, btnAttack: false, touch: false,
   joy: { id: null, x: 0, y: 0, ox: 0, oy: 0 },
@@ -97,6 +97,7 @@ function bindInput() {
       case 'KeyQ': case 'Digit1': Input.press('s1'); break;
       case 'KeyE': case 'Digit2': Input.press('s2'); break;
       case 'KeyR': case 'KeyH': Input.press('potion'); break;
+      case 'KeyT': case 'Digit3': Input.press('sov'); break;
       case 'KeyF': case 'Enter': Input.press('interact'); break;
       case 'KeyC': case 'KeyI': case 'Tab': UI.openChar(); break;
       case 'Escape': case 'KeyP': UI.openPause(); break;
@@ -249,7 +250,8 @@ const ICON = {
   roots: '<path d="M12 3v9"/><path d="M12 12c-1 4-5 3-6 8M12 12c1 4 5 3 6 8M12 12c0 4-1 5 0 9"/>',
   wolf: '<circle cx="6.500" cy="9.500" r="1.800"/><circle cx="12" cy="6.500" r="1.800"/><circle cx="17.500" cy="9.500" r="1.800"/><path d="M12 12c-3 0-5 3-5 5.500 0 2 2 2.500 5 2.500s5-.500 5-2.500C17 15 15 12 12 12z"/>',
   drain: '<path d="M12 3c3 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 3-6.500 6-11z"/><path d="M9.500 14.500h5M12 12v5"/>',
-  curse: '<path d="M5 11a7 7 0 0 1 14 0c0 2.500-1 4-2.500 5v3h-9v-3C6 15 5 13.500 5 11z"/><circle cx="9.500" cy="11.500" r="1.300"/><circle cx="14.500" cy="11.500" r="1.300"/>'
+  curse: '<path d="M5 11a7 7 0 0 1 14 0c0 2.500-1 4-2.500 5v3h-9v-3C6 15 5 13.500 5 11z"/><circle cx="9.500" cy="11.500" r="1.300"/><circle cx="14.500" cy="11.500" r="1.300"/>',
+  sov: '<path d="M4 8l4 4 4-7 4 7 4-4-1.500 10h-13z"/><path d="M9 15.500h.01M15 15.500h.01"/>'
 };
 const svg = k => '<svg viewBox="0 0 24 24">' + ICON[k] + '</svg>';
 
@@ -296,7 +298,7 @@ const UI = {
     const fx = [], sec = v => Math.ceil(v) + ' s';
     if (P.rageT > 0) fx.push('<b class="r">Fúria ' + sec(P.rageT) + '</b>');
     if (P.hideT > 0) fx.push('<b class="h">Sumiço ' + sec(P.hideT) + '</b>');
-    for (const a of G.allies) fx.push('<b class="' + (a.kind === 'shade' ? 's' : 'w') + '">' + (a.kind === 'shade' ? 'Sombra ' : 'Lobo ') + sec(a.life) + '</b>');
+    for (const a of G.allies) fx.push('<b class="' + (a.kind === 'wolf' ? 'w' : 's') + '">' + (a.kind === 'sov' ? 'Sombra de chefe ' : a.kind === 'shade' ? 'Sombra ' : 'Lobo ') + sec(a.life) + '</b>');
     if (P.cls === 'necromante') fx.push(P.pactCd > 0 ? '<b class="off">Pacto em ' + sec(P.pactCd) + '</b>' : '<b class="s">Pacto pronto</b>');
     const fxs = P.dead ? '' : fx.join('');
     if (this.cache.fx !== fxs) { this.cache.fx = fxs; const el = $('buffs'); el.innerHTML = fxs; el.hidden = !fxs; }
@@ -306,11 +308,18 @@ const UI = {
       if (this.cache[id + 'st'] !== st) { this.cache[id + 'st'] = st; el.dataset.st = st; el.querySelector('.lock').textContent = locked ? 'Nv ' + SKILL_UNLOCK['s' + s] : ''; }
       this.set(id, '--cd', pct(locked ? 0 : P['cd' + s] / sk.cd));
     }
+    const sov = P.cls === 'necromante' && !!P.sov;   // botão da sombra de chefe: só aparece para o Necromante que já prendeu uma
+    this.set('slot-sov', 'hidden', !sov);
+    if (sov) {
+      const st = P.sovCd > 0 ? 'cool' : 'ok';
+      if (this.cache.sovst !== st + P.sov.type) { this.cache.sovst = st + P.sov.type; const el = $('slot-sov'); el.dataset.st = st; el.title = 'Chamar a sombra de ' + bossShort(P.sov.type) + ' (nível ' + P.sov.lvl + ')'; el.setAttribute('aria-label', el.title); }
+      this.set('slot-sov', '--cd', pct(P.sovCd / SOV.cd));
+    }
     this.set('slot-dash', '--cd', pct(P.dashCd / 0.38));
     this.set('slot-potion', '--cd', pct(P.potCd / 1));
     const b = G.bossRef, showBoss = !!b && !b.dead;
     this.set('bossbar', 'hidden', !showBoss);
-    if (showBoss) { this.set('boss-name', 'text', b.def.name + ' · Nv ' + b.lvl); this.set('boss-fill', 'width', pct(b.hp / b.maxHp)); }
+    if (showBoss) { this.set('boss-name', 'text', b.def.name + ' · Nv ' + b.lvl + (b.fury ? ' · em fúria' : '')); this.set('boss-fill', 'width', pct(b.hp / b.maxHp)); }
     const n = G.state === 'play' ? G.near : null;
     this.set('prompt', 'hidden', !n);
     if (n) this.set('prompt-txt', 'text', promptLabel(n));
@@ -346,6 +355,7 @@ const UI = {
     const c = CLASSES[P.cls];
     $('slot-attack').querySelector('.ico').innerHTML = svg(c.attack);
     $('slot-dash').querySelector('.ico').innerHTML = svg('dash');
+    $('slot-sov').querySelector('.ico').innerHTML = svg('sov');
     for (const s of [1, 2]) { const el = $('slot-s' + s), sk = SKILLS[c['s' + s]]; el.querySelector('.ico').innerHTML = svg(c['s' + s]); el.setAttribute('aria-label', sk.name); el.title = sk.name + ': ' + sk.desc; }
     if (window.THUMBS) { $('slot-pot-img').src = THUMBS.Pocao; $('purse-pot').src = THUMBS.Pocao; }
     this.cache = {};
@@ -430,7 +440,8 @@ const UI = {
       '<div class="hero"><img src="' + (window.THUMBS ? THUMBS[c.model] : '') + '" alt=""><div><h3>' + c.name + '</h3><p>Nível ' + P.lvl + ' · ' + P.xp + ' / ' + need + ' XP</p><p class="gold"><i class="coin"></i>' + P.gold + '</p></div></div>' +
       '<h4>Atributos' + (P.pts > 0 ? ' <em class="pts">' + P.pts + ' ponto' + (P.pts > 1 ? 's' : '') + ' para gastar</em>' : '') + '</h4><ul class="attrs">' + attrs + '</ul>' +
       '<ul class="stats">' + stats + '</ul><h4>Técnicas</h4><ul class="skills">' + skills + '</ul>' +
-      (c.passive ? '<h4>Dom da classe</h4><p class="passive"><b>' + c.passive[0] + '.</b> ' + c.passive[1] + (P.cls === 'necromante' && P.pactCd > 0 ? ' <em>Pronto em ' + Math.ceil(P.pactCd) + ' s.</em>' : '') + '</p>' : '') + '</div><div>' +
+      (c.passive ? '<h4>Dom da classe</h4><p class="passive"><b>' + c.passive[0] + '.</b> ' + c.passive[1] + (P.cls === 'necromante' && P.pactCd > 0 ? ' <em>Pronto em ' + Math.ceil(P.pactCd) + ' s.</em>' : '') + '</p>' +
+        (P.cls === 'necromante' ? '<p class="passive"><b>Sombra de chefe.</b> ' + (P.sov ? bossShort(P.sov.type) + ', nível ' + P.sov.lvl + '.' + (P.sovCd > 0 ? ' <em>Pronta em ' + Math.ceil(P.sovCd) + ' s.</em>' : ' <em>Pronta: tecla T.</em>') : 'Nenhuma ainda. Cada chefe que você abate tem 1 chance em 10 de deixar a sombra.') + '</p>' : '') : '') + '</div><div>' +
       '<h4>Equipado</h4><ul class="items">' + equip + '</ul><h4>Bolsa <small>' + P.bag.length + ' / ' + BAG_SIZE + '</small></h4><ul class="items">' + bag + '</ul>' +
       '<p class="hint">Épico vale mais que Raro, e Raro vale mais que Comum. O número de Poder resume a força de cada item; as setas comparam com o que está equipado.</p></div></div>';
   },
